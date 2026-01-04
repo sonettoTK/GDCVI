@@ -11,7 +11,9 @@ import com.keran.pocketlog.data.model.Address
 import com.keran.pocketlog.data.model.AppConfig
 import com.keran.pocketlog.data.model.LogEntry
 import com.keran.pocketlog.data.model.LogType
+import com.keran.pocketlog.data.service.CheckInScheduler
 import com.keran.pocketlog.data.service.CheckInService
+import com.keran.pocketlog.data.service.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +45,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val database = AppDatabase.getDatabase(application)
     private val accountDao = database.accountDao()
     private val configManager = AppConfigManager(application)
+    private val scheduler = CheckInScheduler(application)
 
     init {
         viewModelScope.launch {
@@ -112,7 +115,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     
     // Logger interface implementation
-    private val logger = object : CheckInService.Logger {
+    private val logger = object : Logger {
         override fun log(message: String, type: LogType) {
             addLog(message, type)
         }
@@ -142,11 +145,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val newStatus = if (result) AccountStatus.SUCCESS else AccountStatus.FAILURE
                 if (result) {
                     sessionSuccessCount++
-                    // Increment persistent daily success count
+                    // Increment persistent daily success count only if it doesn't exceed total tasks
                     val currentConfig = configManager.configFlow.first()
-                    configManager.updateConfig(currentConfig.copy(
-                        todaySuccessCount = currentConfig.todaySuccessCount + 1
-                    ))
+                    val totalAccounts = _uiState.value.accounts.size
+                    if (currentConfig.todaySuccessCount < totalAccounts) {
+                        configManager.updateConfig(currentConfig.copy(
+                            todaySuccessCount = (currentConfig.todaySuccessCount + 1).coerceAtMost(totalAccounts)
+                        ))
+                    }
                 }
                 
                 // Update account status in memory and DB
@@ -182,7 +188,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateConfig(newConfig: AppConfig) {
         viewModelScope.launch {
+            val oldConfig = configManager.configFlow.first()
             configManager.updateConfig(newConfig)
+            
+            // Handle scheduler changes
+            if (newConfig.autoCheckInEnabled) {
+                if (!oldConfig.autoCheckInEnabled || 
+                    oldConfig.autoCheckInTime != newConfig.autoCheckInTime ||
+                    oldConfig.isCustomDelayEnabled != newConfig.isCustomDelayEnabled ||
+                    oldConfig.customDelayMinutes != newConfig.customDelayMinutes ||
+                    oldConfig.isRandomDelayEnabled != newConfig.isRandomDelayEnabled
+                ) {
+                    scheduler.scheduleDailyCheckIn(newConfig)
+                    addLog("已开启/更新每日自动签到: ${newConfig.autoCheckInTime}", LogType.INFO)
+                }
+            } else if (oldConfig.autoCheckInEnabled) {
+                scheduler.cancelCheckIn()
+                addLog("已关闭每日自动签到", LogType.WARNING)
+            }
+            
             addLog("配置已持久化保存", LogType.INFO)
         }
     }

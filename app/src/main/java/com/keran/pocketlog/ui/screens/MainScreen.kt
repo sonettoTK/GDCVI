@@ -54,7 +54,8 @@ fun MainScreen(
                         },
                         onDeleteAccount = { accountId ->
                             viewModel.deleteAccount(accountId)
-                        }
+                        },
+                        onConfigUpdate = { config -> viewModel.updateConfig(config) }
                     )
                 }
                 composable("monitor") {

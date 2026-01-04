@@ -1,5 +1,16 @@
 package com.keran.pocketlog.ui.screens
 
+import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +36,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,17 +45,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.keran.pocketlog.data.model.Account
 import com.keran.pocketlog.data.model.AccountStatus
-import com.keran.pocketlog.ui.theme.BorderLine
-import com.keran.pocketlog.ui.theme.ClayGold
-import com.keran.pocketlog.ui.theme.InkBlack
-import com.keran.pocketlog.ui.theme.SageGreen
-import com.keran.pocketlog.ui.theme.TextDim
+import com.keran.pocketlog.data.model.AppConfig
+import com.keran.pocketlog.data.service.AutoCheckInService
+import com.keran.pocketlog.ui.components.CustomTimePicker
+import com.keran.pocketlog.ui.theme.*
 import com.keran.pocketlog.ui.viewmodel.MainUiState
+import java.util.UUID
 
 @Composable
 fun DashboardScreen(
@@ -51,9 +66,82 @@ fun DashboardScreen(
     onRunAll: () -> Unit,
     onEditAccount: (String) -> Unit,
     onAddAccount: () -> Unit,
-    onDeleteAccount: (String) -> Unit
+    onDeleteAccount: (String) -> Unit,
+    onConfigUpdate: (AppConfig) -> Unit
 ) {
+    val context = LocalContext.current
     var showDeleteDialog by remember { mutableStateOf<String?>(null) }
+    var showTimePicker by remember { mutableStateOf(false) }
+
+    // Permission request logic
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        // Handle permission result if needed
+    }
+
+    LaunchedEffect(uiState.config.autoCheckInEnabled) {
+        if (!uiState.config.autoCheckInEnabled) return@LaunchedEffect
+
+        AutoCheckInService.ensureNotificationChannel(context)
+
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            context.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                }
+            )
+            return@LaunchedEffect
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val channel = manager?.getNotificationChannel(AutoCheckInService.CHANNEL_ID)
+            if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
+                context.startActivity(
+                    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        putExtra(Settings.EXTRA_CHANNEL_ID, AutoCheckInService.CHANNEL_ID)
+                    }
+                )
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val alarmManager = context.getSystemService(AlarmManager::class.java)
+            if (alarmManager != null && !alarmManager.canScheduleExactAlarms()) {
+                context.startActivity(
+                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        data = Uri.parse("package:${context.packageName}")
+                    }
+                )
+            }
+        }
+
+        val powerManager = context.getSystemService(PowerManager::class.java)
+        if (powerManager != null && !powerManager.isIgnoringBatteryOptimizations(context.packageName)) {
+            context.startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    data = Uri.parse("package:${context.packageName}")
+                }
+            )
+        }
+    }
 
     if (showDeleteDialog != null) {
         androidx.compose.material3.AlertDialog(
@@ -78,6 +166,116 @@ fun DashboardScreen(
         )
     }
 
+    if (showTimePicker) {
+        var tempTime by remember { mutableStateOf(uiState.config.autoCheckInTime) }
+        var tempIsCustomDelayEnabled by remember { mutableStateOf(uiState.config.isCustomDelayEnabled) }
+        var tempCustomDelayMinutes by remember { mutableStateOf(uiState.config.customDelayMinutes.toString()) }
+        var tempIsRandomDelayEnabled by remember { mutableStateOf(uiState.config.isRandomDelayEnabled) }
+
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("设置自动签到时间") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CustomTimePicker(
+                            initialTime = uiState.config.autoCheckInTime,
+                            onTimeSelected = { newTime ->
+                                tempTime = newTime
+                            }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Custom Delay Switch
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("自定义延迟", style = MaterialTheme.typography.bodyLarge)
+                        androidx.compose.material3.Switch(
+                            checked = tempIsCustomDelayEnabled,
+                            onCheckedChange = { tempIsCustomDelayEnabled = it }
+                        )
+                    }
+
+                    if (tempIsCustomDelayEnabled) {
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        androidx.compose.material3.OutlinedTextField(
+                            value = tempCustomDelayMinutes,
+                            onValueChange = {
+                                if (it.all { char -> char.isDigit() }) {
+                                    tempCustomDelayMinutes = it
+                                }
+                            },
+                            label = { Text("延迟时间 (分钟)") },
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Random Delay Switch
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("随机延迟", style = MaterialTheme.typography.bodyLarge)
+                            androidx.compose.material3.Switch(
+                                checked = tempIsRandomDelayEnabled,
+                                onCheckedChange = { tempIsRandomDelayEnabled = it }
+                            )
+                        }
+
+                        Text(
+                            text = if (tempIsRandomDelayEnabled)
+                                "将在 0 到 ${tempCustomDelayMinutes.ifEmpty { "0" }} 分钟内随机延迟"
+                            else
+                                "将固定延迟 ${tempCustomDelayMinutes.ifEmpty { "0" }} 分钟",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = com.keran.pocketlog.ui.theme.TextDim,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        val minutes = tempCustomDelayMinutes.toIntOrNull() ?: 0
+                        onConfigUpdate(
+                            uiState.config.copy(
+                                autoCheckInTime = tempTime,
+                                isCustomDelayEnabled = tempIsCustomDelayEnabled,
+                                customDelayMinutes = minutes,
+                                isRandomDelayEnabled = tempIsRandomDelayEnabled
+                            )
+                        )
+                        showTimePicker = false
+                    }
+                ) {
+                    Text("保存", color = com.keran.pocketlog.ui.theme.InkBlack)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showTimePicker = false }) {
+                    Text("取消", color = com.keran.pocketlog.ui.theme.TextDim)
+                }
+            }
+        )
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 100.dp)
@@ -89,9 +287,22 @@ fun DashboardScreen(
 
         // Stats
         item {
+            val totalAccounts = uiState.accounts.size
+            val successCount = uiState.config.todaySuccessCount.coerceAtMost(totalAccounts)
             StatsSection(
-                activeAccounts = uiState.accounts.size,
-                completedTasks = "${uiState.config.todaySuccessCount}/${uiState.totalTasks}"
+                activeAccounts = totalAccounts,
+                completedTasks = "$successCount/$totalAccounts"
+            )
+        }
+
+        // Auto Check-in Section
+        item {
+            AutoCheckInSection(
+                config = uiState.config,
+                onToggle = { enabled ->
+                    onConfigUpdate(uiState.config.copy(autoCheckInEnabled = enabled))
+                },
+                onTimeClick = { showTimePicker = true }
             )
         }
 
@@ -154,6 +365,11 @@ fun DashboardScreen(
 
 @Composable
 fun HeaderSection() {
+    val dateText = remember {
+        val dateFormat = java.text.SimpleDateFormat("'VOL.' MM / yyyy", java.util.Locale.ENGLISH)
+        dateFormat.format(java.util.Date())
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -161,19 +377,19 @@ fun HeaderSection() {
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
+            .fillMaxWidth()
                 .border(width = 0.dp, color = Color.Transparent) // Placeholder
                 .padding(bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom
         ) {
             Text(
-                text = "PocketLog",
+                text = "CheckIn",
                 style = MaterialTheme.typography.displaySmall, // Using Serif font from theme
                 fontSize = 32.sp
             )
             Text(
-                text = "VOL. 01 / 2026",
+                text = dateText,
                 style = MaterialTheme.typography.labelSmall,
                 color = TextDim,
                 letterSpacing = 2.sp
@@ -224,6 +440,62 @@ fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.displaySmall,
             fontSize = 32.sp
         )
+    }
+}
+
+@Composable
+fun AutoCheckInSection(
+    config: AppConfig,
+    onToggle: (Boolean) -> Unit,
+    onTimeClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 30.dp, vertical = 10.dp)
+            .border(1.dp, BorderLine)
+            .background(Color.White)
+            .padding(20.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = "每日自动签到",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                if (config.autoCheckInEnabled) {
+                    Text(
+                        text = "将在 ${config.autoCheckInTime} 执行",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = InkBlack,
+                        modifier = Modifier.clickable { onTimeClick() }
+                    )
+                } else {
+                    Text(
+                        text = "已关闭",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextDim
+                    )
+                }
+            }
+            androidx.compose.material3.Switch(
+                checked = config.autoCheckInEnabled,
+                onCheckedChange = onToggle,
+                colors = androidx.compose.material3.SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = InkBlack,
+                    uncheckedThumbColor = InkBlack,
+                    uncheckedTrackColor = Color.White,
+                    uncheckedBorderColor = InkBlack
+                )
+            )
+        }
     }
 }
 
@@ -285,7 +557,7 @@ fun AccountItem(account: Account, onClick: () -> Unit, onLongClick: () -> Unit) 
             modifier = Modifier
                 .size(8.dp)
                 .background(dotColor, CircleShape)
-        )
+            )
     }
     Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 30.dp).height(1.dp).background(BorderLine))
 }

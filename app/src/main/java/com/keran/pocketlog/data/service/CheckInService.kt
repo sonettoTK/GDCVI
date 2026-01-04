@@ -26,10 +26,6 @@ class CheckInService {
 
     private val userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
-    interface Logger {
-        fun log(message: String, type: LogType = LogType.INFO)
-    }
-
     fun sign_in(account: Account, offsetRange: Double, logger: Logger): Boolean {
         logger.log("==================================================")
         logger.log("正在处理账号: ${account.username}")

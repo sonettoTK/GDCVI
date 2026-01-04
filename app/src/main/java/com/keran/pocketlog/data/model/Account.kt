@@ -39,5 +39,10 @@ data class AppConfig(
     val offsetRange: Double = 0.0030,
     val maxWorkers: Int = 3,
     val todaySuccessCount: Int = 0,
-    val lastResetDate: String = "" // yyyy-MM-dd
+    val lastResetDate: String = "", // yyyy-MM-dd
+    val autoCheckInEnabled: Boolean = false,
+    val autoCheckInTime: String = "07:00", // HH:mm
+    val isCustomDelayEnabled: Boolean = false,
+    val customDelayMinutes: Int = 0,
+    val isRandomDelayEnabled: Boolean = false
 )
