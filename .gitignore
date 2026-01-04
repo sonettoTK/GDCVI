@@ -15,3 +15,6 @@
 local.properties
 .trae
 .kotlin
+login_script.py
+config.yaml
+ui_design.html

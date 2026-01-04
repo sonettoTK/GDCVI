@@ -9,45 +9,60 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
-
+// Minimalist Light Theme Only (Paper Style)
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    primary = InkBlack,
+    onPrimary = PureWhite,
+    primaryContainer = BorderLine,
+    onPrimaryContainer = InkBlack,
+    secondary = SageGreen,
+    onSecondary = PureWhite,
+    secondaryContainer = SageGreen.copy(alpha = 0.2f),
+    onSecondaryContainer = InkBlack,
+    tertiary = ClayGold,
+    onTertiary = PureWhite,
+    background = PaperWhite,
+    onBackground = InkBlack,
+    surface = PureWhite,
+    onSurface = InkBlack,
+    surfaceVariant = PaperWhite,
+    onSurfaceVariant = TextDim,
+    outline = BorderLine,
+    error = ErrorRed,
+    onError = PureWhite,
+    errorContainer = ErrorBg,
+    onErrorContainer = ErrorRed
 )
+
+// We intentionally use the same scheme for Dark mode to preserve the "Paper" aesthetic,
+// but we might tweak it slightly if absolutely necessary. For now, let's keep it consistent
+// as a specific design choice (Paper doesn't become dark mode easily).
+// However, to be safe for system preferences, we can define a slightly dimmer version if needed,
+// but the user requested "Modern Editorial" which is typically light.
+// Let's stick to the Light Scheme as the brand identity.
 
 @Composable
 fun PocketLogTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false, // Disable dynamic color to enforce our specific aesthetic
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
+    val colorScheme = LightColorScheme
 
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as Activity).window
+            window.statusBarColor = colorScheme.background.toArgb()
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true
+        }
     }
 
     MaterialTheme(
