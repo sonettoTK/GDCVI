@@ -32,7 +32,7 @@ data class MainUiState(
     val config: AppConfig = AppConfig(),
     val isRunning: Boolean = false,
     val totalTasks: Int = 0,
-    val sessionCompleted: Int = 0 // 改名为 sessionCompleted，代表本次执行的进度
+    val sessionCompleted: Int = 0 
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {

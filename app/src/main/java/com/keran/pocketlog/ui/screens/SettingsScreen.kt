@@ -65,7 +65,7 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "基于高斯分布算法。0.0002 ≈ 10~25米。",
+                text = "0.0002 ≈ 10~25米。",
                 style = MaterialTheme.typography.labelSmall,
                 color = TextDim,
                 fontSize = 10.sp

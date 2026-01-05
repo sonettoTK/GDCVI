@@ -67,7 +67,7 @@ fun EditorScreen(
             .padding(bottom = 100.dp) // Space for navbar
     ) {
         Text(
-            text = "档案编辑",
+            text = "配置编辑",
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(bottom = 30.dp)
         )

@@ -40,13 +40,6 @@ private val LightColorScheme = lightColorScheme(
     onErrorContainer = ErrorRed
 )
 
-// We intentionally use the same scheme for Dark mode to preserve the "Paper" aesthetic,
-// but we might tweak it slightly if absolutely necessary. For now, let's keep it consistent
-// as a specific design choice (Paper doesn't become dark mode easily).
-// However, to be safe for system preferences, we can define a slightly dimmer version if needed,
-// but the user requested "Modern Editorial" which is typically light.
-// Let's stick to the Light Scheme as the brand identity.
-
 @Composable
 fun PocketLogTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
