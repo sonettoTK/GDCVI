@@ -1,5 +1,10 @@
 package com.keran.pocketlog.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,33 +17,44 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.keran.pocketlog.data.model.AppConfig
-import com.keran.pocketlog.ui.theme.BorderLine
-import com.keran.pocketlog.ui.theme.ErrorBg
-import com.keran.pocketlog.ui.theme.ErrorRed
-import com.keran.pocketlog.ui.theme.TextDim
+import com.keran.pocketlog.data.service.KeepAliveService
+import com.keran.pocketlog.ui.theme.*
 
 @Composable
 fun SettingsScreen(
     config: AppConfig,
     onConfigUpdate: (AppConfig) -> Unit
 ) {
+    val context = LocalContext.current
     var offsetRange by remember { mutableStateOf(config.offsetRange.toString()) }
+    var isIgnoringBatteryOptimizations by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        isIgnoringBatteryOptimizations = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+    }
 
     Column(
         modifier = Modifier
@@ -79,6 +95,128 @@ fun SettingsScreen(
         }
         
         Spacer(modifier = Modifier.height(30.dp))
+
+        SectionTitle("超级保活模式")
+        
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = "开启前台驻留服务", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = "在通知栏显示常驻图标，极大提升后台存活能力，防止定时签到失效。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextDim
+                )
+            }
+            Switch(
+                checked = config.isKeepAliveEnabled,
+                onCheckedChange = { enabled ->
+                    onConfigUpdate(config.copy(isKeepAliveEnabled = enabled))
+                    if (enabled) {
+                        KeepAliveService.start(context)
+                    } else {
+                        KeepAliveService.stop(context)
+                    }
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = SageGreen
+                )
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = "隐藏后台卡片", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = "开启后，App 将不会出现在系统的多任务切换列表中，保护隐私。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextDim
+                )
+            }
+            Switch(
+                checked = config.isHideBackgroundCardEnabled,
+                onCheckedChange = { enabled ->
+                    onConfigUpdate(config.copy(isHideBackgroundCardEnabled = enabled))
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = SageGreen
+                )
+            )
+        }
+
+        Spacer(modifier = Modifier.height(30.dp))
+
+        SectionTitle("后台运行优化")
+        
+        Text(
+            text = "为确保定时签到在后台能准时触发，建议完成以下配置：",
+            style = MaterialTheme.typography.labelSmall,
+            color = TextDim,
+            modifier = Modifier.padding(bottom = 15.dp)
+        )
+
+        Button(
+            onClick = {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                }
+                context.startActivity(intent)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (isIgnoringBatteryOptimizations) SageGreen else InkBlack,
+                contentColor = Color.White
+            ),
+            shape = RectangleShape,
+            enabled = !isIgnoringBatteryOptimizations
+        ) {
+            Text(text = if (isIgnoringBatteryOptimizations) "1. 已忽略电池优化" else "1. 申请忽略电池优化")
+        }
+
+        Spacer(modifier = Modifier.height(15.dp))
+
+        OutlinedButton(
+            onClick = {
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                }
+                context.startActivity(intent)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = InkBlack
+            ),
+            border = androidx.compose.foundation.BorderStroke(1.dp, InkBlack),
+            shape = RectangleShape
+        ) {
+            Text("2. 开启自启动/后台弹出 (应用详情)")
+        }
+
+        Text(
+            text = "注意：部分机型（如小米/华为）需在“应用详情”中手动开启“自启动”和“后台弹出界面”权限，否则杀死后台后无法被唤醒。",
+            style = MaterialTheme.typography.labelSmall,
+            color = TextDim,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+            modifier = Modifier.padding(top = 10.dp)
+        )
         
         // Danger Zone
         Box(

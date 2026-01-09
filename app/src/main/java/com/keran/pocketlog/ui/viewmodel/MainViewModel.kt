@@ -12,6 +12,7 @@ import com.keran.pocketlog.data.model.LogEntry
 import com.keran.pocketlog.data.model.LogType
 import com.keran.pocketlog.data.service.CheckInScheduler
 import com.keran.pocketlog.data.service.CheckInService
+import com.keran.pocketlog.data.service.KeepAliveService
 import com.keran.pocketlog.data.service.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +61,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 configManager.configFlow.collectLatest { config ->
                     _uiState.update { it.copy(config = config) }
                 }
+            }
+
+            // Ensure scheduler is active if enabled
+            val currentConfig = configManager.configFlow.first()
+
+            // Restore keep-alive service if enabled
+            if (currentConfig.isKeepAliveEnabled) {
+                KeepAliveService.start(getApplication())
+            }
+
+            if (currentConfig.autoCheckInEnabled) {
+                scheduler.scheduleDailyCheckIn(currentConfig)
+                addLog("已同步自动签到计划: ${currentConfig.autoCheckInTime}", LogType.INFO)
             }
 
             // Check and reset daily stats

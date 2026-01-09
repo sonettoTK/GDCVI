@@ -44,5 +44,7 @@ data class AppConfig(
     val autoCheckInTime: String = "07:00", // HH:mm
     val isCustomDelayEnabled: Boolean = false,
     val customDelayMinutes: Int = 0,
-    val isRandomDelayEnabled: Boolean = false
+    val isRandomDelayEnabled: Boolean = false,
+    val isKeepAliveEnabled: Boolean = false,
+    val isHideBackgroundCardEnabled: Boolean = false
 )

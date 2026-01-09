@@ -22,6 +22,8 @@ class AppConfigManager(private val context: Context) {
         val IS_CUSTOM_DELAY_ENABLED = booleanPreferencesKey("is_custom_delay_enabled")
         val CUSTOM_DELAY_MINUTES = intPreferencesKey("custom_delay_minutes")
         val IS_RANDOM_DELAY_ENABLED = booleanPreferencesKey("is_random_delay_enabled")
+        val IS_KEEP_ALIVE_ENABLED = booleanPreferencesKey("is_keep_alive_enabled")
+        val IS_HIDE_BACKGROUND_CARD_ENABLED = booleanPreferencesKey("is_hide_background_card_enabled")
     }
 
     val configFlow: Flow<AppConfig> = context.dataStore.data
@@ -35,6 +37,8 @@ class AppConfigManager(private val context: Context) {
             val isCustomDelayEnabled = preferences[PreferencesKeys.IS_CUSTOM_DELAY_ENABLED] ?: false
             val customDelayMinutes = preferences[PreferencesKeys.CUSTOM_DELAY_MINUTES] ?: 0
             val isRandomDelayEnabled = preferences[PreferencesKeys.IS_RANDOM_DELAY_ENABLED] ?: false
+            val isKeepAliveEnabled = preferences[PreferencesKeys.IS_KEEP_ALIVE_ENABLED] ?: false
+            val isHideBackgroundCardEnabled = preferences[PreferencesKeys.IS_HIDE_BACKGROUND_CARD_ENABLED] ?: false
             
             AppConfig(
                 offsetRange, 
@@ -45,7 +49,9 @@ class AppConfigManager(private val context: Context) {
                 autoCheckInTime,
                 isCustomDelayEnabled,
                 customDelayMinutes,
-                isRandomDelayEnabled
+                isRandomDelayEnabled,
+                isKeepAliveEnabled,
+                isHideBackgroundCardEnabled
             )
         }
 
@@ -60,6 +66,8 @@ class AppConfigManager(private val context: Context) {
             preferences[PreferencesKeys.IS_CUSTOM_DELAY_ENABLED] = config.isCustomDelayEnabled
             preferences[PreferencesKeys.CUSTOM_DELAY_MINUTES] = config.customDelayMinutes
             preferences[PreferencesKeys.IS_RANDOM_DELAY_ENABLED] = config.isRandomDelayEnabled
+            preferences[PreferencesKeys.IS_KEEP_ALIVE_ENABLED] = config.isKeepAliveEnabled
+            preferences[PreferencesKeys.IS_HIDE_BACKGROUND_CARD_ENABLED] = config.isHideBackgroundCardEnabled
         }
     }
 }

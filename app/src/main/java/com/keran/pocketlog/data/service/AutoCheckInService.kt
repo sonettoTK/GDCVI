@@ -57,11 +57,12 @@ class AutoCheckInService : Service() {
                 if (config.autoCheckInEnabled) {
                     CheckInScheduler(applicationContext).scheduleDailyCheckIn(config)
                 }
+                stopForeground(true)
                 stopSelf()
             }
         }
 
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private suspend fun performCheckIn() {
