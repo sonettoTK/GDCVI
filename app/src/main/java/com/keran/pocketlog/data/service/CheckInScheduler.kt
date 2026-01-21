@@ -6,8 +6,6 @@ import android.app.AlarmManager.AlarmClockInfo
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.Manifest
 import android.os.Build
 import android.util.Log
 import androidx.work.*
@@ -25,15 +23,7 @@ class CheckInScheduler(private val context: Context) {
     @SuppressLint("ScheduleExactAlarm")
     fun scheduleDailyCheckIn(config: AppConfig) {
         Log.d("CheckInScheduler", "开始调度每日签到，配置: enabled=${config.autoCheckInEnabled}, time=${config.autoCheckInTime}")
-        
-        // 修复1: 添加SCHEDULE_EXACT_ALARM权限检查
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (context.checkSelfPermission(Manifest.permission.SCHEDULE_EXACT_ALARM) != PackageManager.PERMISSION_GRANTED) {
-                Log.e("CheckInScheduler", "缺少SCHEDULE_EXACT_ALARM权限，无法设置精确闹钟")
-                return
-            }
-        }
-        
+
         // Ensure watchdog is running
         startWatchdog()
 
@@ -68,48 +58,49 @@ class CheckInScheduler(private val context: Context) {
             Log.d("CheckInScheduler", "Scheduled with delay: ${delayMillis / 1000}s. Final time: ${calendar.time}")
         }
 
-        // 修复2: 使用动态生成的requestCode避免PendingIntent冲突
-        // 使用当前时间戳和随机数组合确保唯一性
-        val requestCode = (System.currentTimeMillis().toInt() and 0xFFFF) or Random.nextInt(0x10000, 0x20000)
-        Log.d("CheckInScheduler", "生成动态requestCode: $requestCode")
-        
-        val intent = Intent(context, CheckInReceiver::class.java).apply {
-            action = "com.keran.pocketlog.ACTION_CHECK_IN"
-        }
-        
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            requestCode,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        Log.d("CheckInScheduler", "创建PendingIntent成功，requestCode: $requestCode")
+        cancelCheckInAlarmOnly()
 
-        // Use setAlarmClock as primary because it's the most reliable on modern Android
+        val operation = requireNotNull(createCheckInOperationPendingIntent(PendingIntent.FLAG_UPDATE_CURRENT))
         val showIntent = PendingIntent.getActivity(
             context,
-            requestCode + 1, // 使用相同的动态requestCode偏移
+            CHECK_IN_SHOW_REQUEST_CODE,
             Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val isExactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+        Log.d(
+            "CheckInScheduler",
+            "闹钟策略: exactAllowed=$isExactAllowed, triggerAt=${calendar.time}"
+        )
+
         try {
-            // Priority: setAlarmClock > setExactAndAllowWhileIdle
-            alarmManager.setAlarmClock(
-                AlarmClockInfo(calendar.timeInMillis, showIntent),
-                pendingIntent
-            )
-            Log.d("CheckInScheduler", "Scheduled via setAlarmClock for: ${calendar.time}")
+            if (isExactAllowed) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    operation
+                )
+                Log.d("CheckInScheduler", "Scheduled via setExactAndAllowWhileIdle for: ${calendar.time}")
+            } else {
+                alarmManager.setAlarmClock(
+                    AlarmClockInfo(calendar.timeInMillis, showIntent),
+                    operation
+                )
+                Log.d("CheckInScheduler", "Scheduled via setAlarmClock for: ${calendar.time}")
+            }
         } catch (e: SecurityException) {
-            // Fallback for cases where exact alarm permission might be missing (though we have it)
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                calendar.timeInMillis,
-                pendingIntent
-            )
-            Log.w("CheckInScheduler", "SecurityException; fallback to setAndAllowWhileIdle")
+            try {
+                alarmManager.setAlarmClock(
+                    AlarmClockInfo(calendar.timeInMillis, showIntent),
+                    operation
+                )
+                Log.w("CheckInScheduler", "SecurityException; fallback to setAlarmClock")
+            } catch (inner: Exception) {
+                Log.e("CheckInScheduler", "Alarm scheduling failed", inner)
+            }
         } catch (e: Exception) {
             Log.e("CheckInScheduler", "Alarm scheduling failed", e)
         }
@@ -120,29 +111,35 @@ class CheckInScheduler(private val context: Context) {
         
         // Cancel WorkManager watchdog
         WorkManager.getInstance(context).cancelUniqueWork(WATCHDOG_WORK_NAME)
+
+        cancelCheckInAlarmOnly()
         
-        // 尝试取消所有可能的PendingIntent（由于使用了动态requestCode）
+        Log.d("CheckInScheduler", "签到调度和看门狗已取消")
+    }
+
+    private fun cancelCheckInAlarmOnly() {
         try {
-            for (code in 0x10000..0x1FFFF) {
-                val intent = Intent(context, CheckInReceiver::class.java).apply {
-                    action = "com.keran.pocketlog.ACTION_CHECK_IN"
-                }
-                val pendingIntent = PendingIntent.getBroadcast(
-                    context,
-                    code,
-                    intent,
-                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-                )
-                pendingIntent?.let {
-                    alarmManager.cancel(it)
-                    it.cancel()
-                }
+            val pendingIntent = createCheckInOperationPendingIntent(PendingIntent.FLAG_NO_CREATE)
+            if (pendingIntent != null) {
+                alarmManager.cancel(pendingIntent)
+                pendingIntent.cancel()
             }
         } catch (e: Exception) {
             Log.e("CheckInScheduler", "取消PendingIntent时发生错误", e)
         }
-        
-        Log.d("CheckInScheduler", "签到调度和看门狗已取消")
+    }
+
+    private fun createCheckInOperationPendingIntent(flags: Int): PendingIntent? {
+        val baseFlags = flags or PendingIntent.FLAG_IMMUTABLE
+        val intent = Intent(context, AutoCheckInService::class.java).apply {
+            action = ACTION_CHECK_IN
+        }
+
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(context, CHECK_IN_REQUEST_CODE, intent, baseFlags)
+        } else {
+            PendingIntent.getService(context, CHECK_IN_REQUEST_CODE, intent, baseFlags)
+        }
     }
 
     private fun startWatchdog() {
@@ -169,9 +166,9 @@ class CheckInScheduler(private val context: Context) {
     }
 
     companion object {
-        // 移除固定的REQUEST_CODE，改为动态生成以避免冲突
-        // private const val REQUEST_CODE = 1001 // 已废弃
+        private const val ACTION_CHECK_IN = "com.keran.pocketlog.ACTION_CHECK_IN"
+        private const val CHECK_IN_REQUEST_CODE = 1001
+        private const val CHECK_IN_SHOW_REQUEST_CODE = 1002
         private const val WATCHDOG_WORK_NAME = "check_in_watchdog"
-        private const val DYNAMIC_REQUEST_CODE_BASE = 0x10000 // 动态requestCode基础值
     }
 }

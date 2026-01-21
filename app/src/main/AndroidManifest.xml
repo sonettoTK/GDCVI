@@ -22,11 +22,14 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.PocketLog">
 
-        <receiver android:name=".data.service.CheckInReceiver"
+        <receiver
+            android:name=".data.service.CheckInReceiver"
             android:enabled="true"
-            android:exported="false">
+            android:exported="true"
+            android:permission="android.permission.RECEIVE_BOOT_COMPLETED">
             <intent-filter>
-                <action android:name="com.keran.pocketlog.ACTION_CHECK_IN" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

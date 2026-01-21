@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -47,11 +49,18 @@ import com.keran.pocketlog.ui.theme.*
 @Composable
 fun SettingsScreen(
     config: AppConfig,
-    onConfigUpdate: (AppConfig) -> Unit
+    onConfigUpdate: (AppConfig) -> Unit,
+    onImportConfig: (Uri) -> Unit
 ) {
     val context = LocalContext.current
     var offsetRange by remember { mutableStateOf(config.offsetRange.toString()) }
     var isIgnoringBatteryOptimizations by remember { mutableStateOf(false) }
+
+    val importConfigLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        uri?.let { onImportConfig(it) }
+    }
 
     LaunchedEffect(Unit) {
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -65,6 +74,23 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
     ) {
         SectionTitle("系统偏好")
+
+        Button(
+            onClick = {
+                importConfigLauncher.launch(arrayOf("*/*"))
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 15.dp)
+                .height(50.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = SageGreen,
+                contentColor = Color.White
+            ),
+            shape = RectangleShape
+        ) {
+            Text("导入配置文件 (config.yaml)")
+        }
 
         MinimalInput(
             label = "坐标随机抖动范围 (offset_range)",

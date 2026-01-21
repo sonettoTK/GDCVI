@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -71,28 +72,30 @@ class CheckInWatchdogWorker(
     
     /**
      * 检查是否存在活跃的签到闹钟
-     * 由于使用了动态requestCode，我们需要检查可能的范围内
      */
     private fun checkIfAlarmExists(): Boolean {
         return try {
-            // 检查动态requestCode范围内的PendingIntent
-            for (code in 0x10000..0x1FFFF) {
-                val intent = Intent(applicationContext, CheckInReceiver::class.java).apply {
-                    action = "com.keran.pocketlog.ACTION_CHECK_IN"
-                }
-                val pendingIntent = PendingIntent.getBroadcast(
+            val intent = Intent(applicationContext, AutoCheckInService::class.java).apply {
+                action = ACTION_CHECK_IN
+            }
+
+            val pendingIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                PendingIntent.getForegroundService(
                     applicationContext,
-                    code,
+                    CHECK_IN_REQUEST_CODE,
                     intent,
                     PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
                 )
-                
-                if (pendingIntent != null) {
-                    Log.d("WatchdogWorker", "找到活跃的PendingIntent，requestCode: $code")
-                    return true
-                }
+            } else {
+                PendingIntent.getService(
+                    applicationContext,
+                    CHECK_IN_REQUEST_CODE,
+                    intent,
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+                )
             }
-            false
+
+            pendingIntent != null
         } catch (e: Exception) {
             Log.e("WatchdogWorker", "检查闹钟存在性时发生错误", e)
             false
@@ -150,5 +153,10 @@ class CheckInWatchdogWorker(
                e is java.net.UnknownHostException ||
                e.message?.contains("timeout", ignoreCase = true) == true ||
                e.message?.contains("temporary", ignoreCase = true) == true
+    }
+
+    companion object {
+        private const val ACTION_CHECK_IN = "com.keran.pocketlog.ACTION_CHECK_IN"
+        private const val CHECK_IN_REQUEST_CODE = 1001
     }
 }

@@ -90,6 +90,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
     implementation(libs.jsoup)
+    implementation(libs.snakeyaml)
 
     // Persistence
     implementation(libs.androidx.room.runtime)

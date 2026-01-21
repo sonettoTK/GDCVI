@@ -3,7 +3,6 @@ package com.keran.pocketlog.data.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.util.Log
 import com.keran.pocketlog.data.local.AppConfigManager
 import kotlinx.coroutines.CoroutineScope
@@ -20,15 +19,6 @@ class CheckInReceiver : BroadcastReceiver() {
         Log.d("CheckInReceiver", "Received intent: $action")
 
         when (action) {
-            "com.keran.pocketlog.ACTION_CHECK_IN" -> {
-                Log.d("CheckInReceiver", "Starting AutoCheckInService")
-                val serviceIntent = Intent(context, AutoCheckInService::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(serviceIntent)
-                } else {
-                    context.startService(serviceIntent)
-                }
-            }
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 Log.d("CheckInReceiver", "Rescheduling alarms after boot/update")

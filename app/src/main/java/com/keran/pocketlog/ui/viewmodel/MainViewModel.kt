@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.keran.pocketlog.data.local.AppConfigManager
 import com.keran.pocketlog.data.local.AppDatabase
+import com.keran.pocketlog.data.local.ConfigImporter
 import com.keran.pocketlog.data.model.Account
 import com.keran.pocketlog.data.model.AccountStatus
 import com.keran.pocketlog.data.model.AppConfig
@@ -205,6 +206,59 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             accountDao.deleteAccountById(accountId)
             addLog("已从数据库删除账号", LogType.WARNING)
+        }
+    }
+
+    fun importConfig(inputStream: java.io.InputStream) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                addLog("正在导入配置文件...", LogType.INFO)
+                val importer = ConfigImporter()
+                val (offsetRange, accounts) = importer.parse(inputStream)
+
+                // 更新 AppConfig
+                val currentConfig = configManager.configFlow.first()
+                if (currentConfig.offsetRange != offsetRange) {
+                    configManager.updateConfig(currentConfig.copy(offsetRange = offsetRange))
+                    addLog("全局抖动范围已更新为: $offsetRange", LogType.INFO)
+                }
+
+                // 更新 Accounts
+                var addedCount = 0
+                var updatedCount = 0
+                
+                val existingAccounts = accountDao.getAllAccounts().first()
+                
+                accounts.forEach { newAccount ->
+                    val existing = existingAccounts.find { it.username == newAccount.username }
+                    if (existing != null) {
+                        // 保留原有 ID 和状态，只更新信息
+                        val updated = newAccount.copy(
+                            id = existing.id,
+                            status = existing.status,
+                            lastCheckInTime = existing.lastCheckInTime,
+                            checkInCount = existing.checkInCount
+                        )
+                        accountDao.insertAccount(updated)
+                        updatedCount++
+                    } else {
+                        accountDao.insertAccount(newAccount)
+                        addedCount++
+                    }
+                }
+                
+                addLog("配置导入完成。新增: $addedCount, 更新: $updatedCount", LogType.SUCCESS)
+                
+            } catch (e: Exception) {
+                e.printStackTrace()
+                addLog("导入配置失败: ${e.message}", LogType.ERROR)
+            } finally {
+                try {
+                    inputStream.close()
+                } catch (e: Exception) {
+                    // ignore
+                }
+            }
         }
     }
 }
