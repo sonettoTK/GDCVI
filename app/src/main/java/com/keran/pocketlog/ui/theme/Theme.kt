@@ -15,29 +15,29 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// Minimalist Light Theme Only (Paper Style)
+// Soft Clean Theme (Light Only)
 private val LightColorScheme = lightColorScheme(
-    primary = InkBlack,
+    primary = SoftBlue,
     onPrimary = PureWhite,
-    primaryContainer = BorderLine,
-    onPrimaryContainer = InkBlack,
-    secondary = SageGreen,
+    primaryContainer = IconBgBlue,
+    onPrimaryContainer = SoftBlue,
+    secondary = SoftGreen,
     onSecondary = PureWhite,
-    secondaryContainer = SageGreen.copy(alpha = 0.2f),
-    onSecondaryContainer = InkBlack,
-    tertiary = ClayGold,
+    secondaryContainer = IconBgGreen,
+    onSecondaryContainer = SoftGreen,
+    tertiary = SoftYellow,
     onTertiary = PureWhite,
-    background = PaperWhite,
-    onBackground = InkBlack,
+    background = SoftBg,
+    onBackground = TextPrimary,
     surface = PureWhite,
-    onSurface = InkBlack,
-    surfaceVariant = PaperWhite,
-    onSurfaceVariant = TextDim,
+    onSurface = TextPrimary,
+    surfaceVariant = SoftBg,
+    onSurfaceVariant = TextSecondary,
     outline = BorderLine,
-    error = ErrorRed,
+    error = SoftRed,
     onError = PureWhite,
     errorContainer = ErrorBg,
-    onErrorContainer = ErrorRed
+    onErrorContainer = SoftRed
 )
 
 @Composable

@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.work.*
 import com.keran.pocketlog.MainActivity
 import java.util.Calendar
+import java.util.Date
 import java.util.concurrent.TimeUnit
 
 import com.keran.pocketlog.data.model.AppConfig
@@ -27,35 +28,10 @@ class CheckInScheduler(private val context: Context) {
         // Ensure watchdog is running
         startWatchdog()
 
-        // Parse time string (HH:mm)
-        val parts = config.autoCheckInTime.split(":")
-        if (parts.size != 2) return
-        
-        val hour = parts[0].toIntOrNull() ?: 7
-        val minute = parts[1].toIntOrNull() ?: 0
-
+        // 使用改进的时间计算方法
+        val alarmTime = calculateAlarmTime(config)
         val calendar = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-
-        // If time has passed for today, schedule for tomorrow
-        if (calendar.timeInMillis <= System.currentTimeMillis()) {
-            calendar.add(Calendar.DAY_OF_YEAR, 1)
-        }
-
-        // Apply delay
-        if (config.isCustomDelayEnabled) {
-            val delayMillis = if (config.isRandomDelayEnabled) {
-                val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtLeast(1)
-                Random.nextLong(0, maxDelay)
-            } else {
-                config.customDelayMinutes * 60 * 1000L
-            }
-            calendar.timeInMillis += delayMillis
-            Log.d("CheckInScheduler", "Scheduled with delay: ${delayMillis / 1000}s. Final time: ${calendar.time}")
+            timeInMillis = alarmTime
         }
 
         cancelCheckInAlarmOnly()
@@ -73,7 +49,7 @@ class CheckInScheduler(private val context: Context) {
         val isExactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
         Log.d(
             "CheckInScheduler",
-            "闹钟策略: exactAllowed=$isExactAllowed, triggerAt=${calendar.time}"
+            "闹钟策略: exactAllowed=$isExactAllowed, triggerAt=${calendar.time}, currentTime=${Date()}"
         )
 
         try {
@@ -149,20 +125,20 @@ class CheckInScheduler(private val context: Context) {
             .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
             .build()
 
-        // 修复3: 将检查间隔从1小时缩短到30分钟以提高可靠性
+        // 修复: 将检查间隔从30分钟缩短到15分钟以提高可靠性
         val watchdogRequest = PeriodicWorkRequestBuilder<CheckInWatchdogWorker>(
-            30, TimeUnit.MINUTES // 从1小时改为30分钟
+            15, TimeUnit.MINUTES // 从30分钟改为15分钟
         )
             .setConstraints(constraints)
-            .addTag(WATCHDOG_WORK_NAME) // 添加标签便于管理
+            .addTag(WATCHDOG_WORK_NAME)
             .build()
 
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             WATCHDOG_WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE, // 使用UPDATE确保配置更新
+            ExistingPeriodicWorkPolicy.UPDATE,
             watchdogRequest
         )
-        Log.d("CheckInScheduler", "看门狗任务已入队，检查间隔: 30分钟")
+        Log.d("CheckInScheduler", "看门狗任务已入队，检查间隔: 15分钟")
     }
 
     companion object {
@@ -170,5 +146,56 @@ class CheckInScheduler(private val context: Context) {
         private const val CHECK_IN_REQUEST_CODE = 1001
         private const val CHECK_IN_SHOW_REQUEST_CODE = 1002
         private const val WATCHDOG_WORK_NAME = "check_in_watchdog"
+    }
+
+    /**
+     * 计算闹钟时间，确保不会因为延迟而跨天
+     */
+    private fun calculateAlarmTime(config: AppConfig): Long {
+        val parts = config.autoCheckInTime.split(":")
+        if (parts.size != 2) return System.currentTimeMillis() + 24 * 60 * 60 * 1000L
+        
+        val hour = parts[0].toIntOrNull() ?: 7
+        val minute = parts[1].toIntOrNull() ?: 0
+
+        val calendar = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        // 如果时间已过，设置为明天
+        if (calendar.timeInMillis <= System.currentTimeMillis()) {
+            calendar.add(Calendar.DAY_OF_YEAR, 1)
+        }
+
+        // 应用延迟，但要确保不会跨天
+        if (config.isCustomDelayEnabled) {
+            val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L) // 最多2小时延迟
+            val delayMillis = if (config.isRandomDelayEnabled) {
+                Random.nextLong(0, maxDelay)
+            } else {
+                config.customDelayMinutes * 60 * 1000L
+            }
+            
+            // 检查延迟后是否会跨天
+            val delayedTime = calendar.timeInMillis + delayMillis
+            val nextDayStart = calendar.apply { add(Calendar.DAY_OF_YEAR, 1) }.apply { 
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            
+            if (delayedTime >= nextDayStart) {
+                // 如果延迟会导致跨天，则减少延迟时间，确保在当天完成
+                calendar.timeInMillis = nextDayStart + 60 * 1000L // 设置为明天的00:01
+            } else {
+                calendar.timeInMillis += delayMillis
+            }
+        }
+
+        return calendar.timeInMillis
     }
 }

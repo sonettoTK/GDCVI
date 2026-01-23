@@ -15,6 +15,16 @@ import java.util.Random
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.cos
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.regex.Pattern
+
+data class CheckInResult(
+    val isSuccess: Boolean,
+    val checkInCount: String = "0",
+    val lastCheckInTime: String = "未知"
+)
 
 class CheckInService {
 
@@ -26,7 +36,7 @@ class CheckInService {
 
     private val userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
-    fun sign_in(account: Account, offsetRange: Double, logger: Logger): Boolean {
+    fun sign_in(account: Account, offsetRange: Double, logger: Logger): CheckInResult {
         logger.log("==================================================")
         logger.log("正在处理账号: ${account.username}")
 
@@ -78,16 +88,7 @@ class CheckInService {
 
             // Extract 'r' from Set-Cookie
             var captchaValue: String? = null
-            // Manual extraction because OkHttp CookieJar handles storage but we might need the value explicitly
-            // However, the Python script extracts it from Set-Cookie header manually.
-            // Let's check the cookie store first, or check headers.
             
-            // Python logic:
-            // for part in captcha_response.headers.get('Set-Cookie').split(';'):
-            //    if part.startswith('r='): ...
-            
-            // In OkHttp, we can check the cookie store or the response headers directly.
-            // Let's check the store first as it's parsed.
             val cookies = cookieStore["jw.gdcvi.edu.cn"]?.values?.toList() ?: emptyList()
             for (cookie in cookies) {
                 if (cookie.name == "r") {
@@ -96,7 +97,6 @@ class CheckInService {
                 }
             }
             
-            // Fallback to headers if not found in store (though it should be there)
             if (captchaValue == null) {
                 val setCookieHeaders = captchaHeaders.values("Set-Cookie")
                 for (header in setCookieHeaders) {
@@ -115,7 +115,7 @@ class CheckInService {
 
             if (captchaValue == null) {
                 logger.log("❌ 获取验证码失败", LogType.ERROR)
-                return false
+                return CheckInResult(false)
             }
             logger.log("✅ 获取验证码成功: $captchaValue")
 
@@ -134,7 +134,7 @@ class CheckInService {
                 .build()
 
             val loginResponse = client.newCall(loginRequest).execute()
-            loginResponse.close() // Close body
+            loginResponse.close()
             
             // 4. Visit Home Page
             val homeRequest = Request.Builder()
@@ -151,12 +151,9 @@ class CheckInService {
             
             if (!bodyText.contains("欢迎您")) {
                 logger.log("❌ 登录失败，未找到欢迎信息", LogType.ERROR)
-                return false
+                return CheckInResult(false)
             }
 
-            // Extract Welcome Text
-            // Simple extraction: find the text node containing "欢迎您"
-            // Jsoup doesn't have stripped_strings iterator exactly like BS4, but we can search.
             val welcomeText = doc.getElementsContainingText("欢迎您").lastOrNull()?.text() ?: "欢迎您"
             logger.log("✅ 登录成功: $welcomeText")
 
@@ -223,22 +220,63 @@ class CheckInService {
                 
                 logger.log("✅ 签到成功！", LogType.SUCCESS)
                 
-                // Fetch latest info (Optional implementation, skipping for MVP to save tokens/time, can add if needed)
-                // The original script does a complex fetch here. 
-                // For now, we assume success is enough.
-                return true
+                // Fetch stats
+                logger.log("🔍 正在获取最新打卡信息...")
+                var checkInCount = "未知"
+                var lastCheckInTime = SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.getDefault()).format(Date())
+
+                try {
+                    val xsxxUrl = "https://jw.gdcvi.edu.cn/sx/StuXx/XsXx/${account.username}"
+                    val xsxxBody = FormBody.Builder()
+                        .add("Xtcs", xtcsValue)
+                        .add("Xtdm", xtdmValue)
+                        .add("Xtu", xtuValue)
+                        .add("Xtsf", "xs")
+                        .build()
+
+                    val xsxxRequest = Request.Builder()
+                        .url(xsxxUrl)
+                        .post(xsxxBody)
+                        .header("User-Agent", userAgent)
+                        .header("X-Requested-With", "XMLHttpRequest")
+                        .header("Referer", homeUrl)
+                        .build()
+
+                    val xsxxResponse = client.newCall(xsxxRequest).execute()
+                    val xsxxHtml = xsxxResponse.body?.string() ?: ""
+                    xsxxResponse.close()
+
+                    val countRegex = "打卡签到：(\\d+)\\s*次".toRegex()
+                    countRegex.find(Jsoup.parse(xsxxHtml).text())?.let {
+                        checkInCount = it.groupValues[1]
+                    }
+
+                    // Try to find the exact line first
+                    val timeRegex = "打卡时间：.*?(\\d{4}/\\d{2}/\\d{2} \\d{2}:\\d{2}:\\d{2})".toRegex()
+                    timeRegex.find(xsxxHtml)?.let {
+                        lastCheckInTime = it.groupValues[1]
+                    }
+                    
+                    logger.log("📊 打卡次数：$checkInCount 次")
+                    logger.log("📅 最近一次打卡：$lastCheckInTime")
+                    
+                } catch (e: Exception) {
+                    logger.log("⚠️ 获取统计信息失败: ${e.message}", LogType.WARNING)
+                }
+
+                return CheckInResult(true, checkInCount, lastCheckInTime)
             } else if (signResponseText.contains("登录凭证过期")) {
                 logger.log("❌ 签到失败：登录凭证过期", LogType.ERROR)
-                return false
+                return CheckInResult(false)
             } else {
                 logger.log("❌ 签到失败", LogType.ERROR)
-                return false
+                return CheckInResult(false)
             }
 
         } catch (e: Exception) {
             logger.log("❌ 发生异常: ${e.message}", LogType.ERROR)
             e.printStackTrace()
-            return false
+            return CheckInResult(false)
         }
     }
 

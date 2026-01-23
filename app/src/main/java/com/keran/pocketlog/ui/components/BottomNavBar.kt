@@ -5,14 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,29 +24,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.keran.pocketlog.ui.theme.ClayGold
-import com.keran.pocketlog.ui.theme.InkBlack
-import com.keran.pocketlog.ui.theme.TextDim
+import com.keran.pocketlog.ui.theme.SoftBlue
+import com.keran.pocketlog.ui.theme.TextSecondary
 
 @Composable
 fun BottomNavBar(navController: NavController) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    // Floating Dock Style
+    // Soft Clean Style - Bottom Rounded Bar
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 30.dp),
-        contentAlignment = Alignment.Center
+            .fillMaxWidth(),
+        contentAlignment = Alignment.BottomCenter
     ) {
         Row(
             modifier = Modifier
-                .shadow(elevation = 15.dp, shape = RoundedCornerShape(40.dp), spotColor = Color(0x10000000))
-                .background(Color.White, RoundedCornerShape(40.dp))
-                .padding(horizontal = 20.dp, vertical = 10.dp)
-                .fillMaxWidth(0.85f),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .shadow(elevation = 20.dp, shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), spotColor = Color(0x10000000))
+                .background(Color.White, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                .fillMaxWidth()
+                .height(80.dp)
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
             NavItem(
@@ -60,7 +56,7 @@ fun BottomNavBar(navController: NavController) {
             NavItem(
                 label = "录入",
                 isSelected = currentRoute?.startsWith("editor") == true,
-                onClick = { navController.navigate("editor/new") { launchSingleTop = true } } // Default to new for quick access
+                onClick = { navController.navigate("editor/new") { launchSingleTop = true } }
             )
             NavItem(
                 label = "日志",
@@ -84,31 +80,23 @@ fun NavItem(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             )
-            .padding(8.dp)
+            .padding(10.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 14.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = if (isSelected) InkBlack else TextDim,
-            letterSpacing = 1.sp
+            color = if (isSelected) SoftBlue else TextSecondary,
+            letterSpacing = 0.5.sp
         )
-        if (isSelected) {
-            Box(
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .size(4.dp)
-                    .background(ClayGold, CircleShape)
-            )
-        }
     }
 }

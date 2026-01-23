@@ -1,132 +1,215 @@
 package com.keran.pocketlog.ui.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 
 @Composable
 fun CustomTimePicker(
     initialTime: String, // HH:mm
     onTimeSelected: (String) -> Unit
 ) {
-    val initialHour = initialTime.split(":")[0].toIntOrNull() ?: 7
-    val initialMinute = initialTime.split(":")[1].toIntOrNull() ?: 0
-
-    var selectedHour by remember { mutableStateOf(initialHour) }
-    var selectedMinute by remember { mutableStateOf(initialMinute) }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        WheelPicker(
-            range = 0..23,
-            initialValue = initialHour,
-            onValueChange = { 
-                selectedHour = it 
-                onTimeSelected(String.format("%02d:%02d", selectedHour, selectedMinute))
-            },
-            modifier = Modifier.width(80.dp)
-        )
-        Text(
-            text = ":",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        )
-        WheelPicker(
-            range = 0..59,
-            initialValue = initialMinute,
-            onValueChange = { 
-                selectedMinute = it
-                onTimeSelected(String.format("%02d:%02d", selectedHour, selectedMinute))
-            },
-            modifier = Modifier.width(80.dp)
-        )
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun WheelPicker(
-    range: IntRange,
-    initialValue: Int,
-    onValueChange: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialValue)
-    val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
-    val itemHeight = 40.dp
-    
-    // Calculate the centered item index
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex }
-            .map { index -> index } // In a real infinite list, this would be index % count
-            .distinctUntilChanged()
-            .collect { index ->
-                onValueChange(index)
-            }
+    // 输入缓冲区，例如 "0730"
+    var inputBuffer by remember(initialTime) { 
+        mutableStateOf(initialTime.replace(":", "")) 
     }
 
-    Box(
-        modifier = modifier.height(itemHeight * 3), // Show 3 items (prev, current, next)
-        contentAlignment = Alignment.Center
+    val quickTimes = listOf("07:00", "07:30", "08:00", "08:30", "09:00", "12:00", "18:00")
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        LazyColumn(
-            state = listState,
-            flingBehavior = flingBehavior,
-            modifier = Modifier.height(itemHeight * 3),
+        // 1. 大尺寸时间显示区域
+        Column(
+            modifier = Modifier.padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Padding to center the first and last items
-            item { Box(modifier = Modifier.height(itemHeight)) }
-            
-            items(range.count()) { index ->
-                val value = range.first + index
-                val isSelected = listState.firstVisibleItemIndex == index
-                
-                Box(
-                    modifier = Modifier.height(itemHeight),
-                    contentAlignment = Alignment.Center
+            Text(
+                text = "执行时间",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                letterSpacing = 2.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            val displayTime = formatBuffer(inputBuffer)
+            Text(
+                text = displayTime,
+                fontSize = 64.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
+                letterSpacing = 2.sp
+            )
+        }
+
+        // 2. 快捷时间芯片栏
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 32.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp)
+        ) {
+            items(quickTimes) { time ->
+                Surface(
+                    onClick = {
+                        inputBuffer = time.replace(":", "")
+                        onTimeSelected(time)
+                    },
+                    shape = RoundedCornerShape(100.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Text(
-                        text = String.format("%02d", value),
-                        fontSize = if (isSelected) 24.sp else 18.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.alpha(if (isSelected) 1f else 0.5f),
-                        textAlign = TextAlign.Center
+                        text = time,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
-            
-            item { Box(modifier = Modifier.height(itemHeight)) }
+        }
+
+        // 3. 数字键盘 (4x3)
+        val keys = listOf(
+            "1", "2", "3",
+            "4", "5", "6",
+            "7", "8", "9",
+            "C", "0", "DEL"
+        )
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            for (i in 0 until 4) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    for (j in 0 until 3) {
+                        val key = keys[i * 3 + j]
+                        KeyButton(
+                            text = key,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                when (key) {
+                                    "C" -> {
+                                        inputBuffer = ""
+                                    }
+                                    "DEL" -> {
+                                        if (inputBuffer.isNotEmpty()) {
+                                            inputBuffer = inputBuffer.dropLast(1)
+                                        }
+                                    }
+                                    else -> {
+                                        // 如果已经满4位，重新开始输入
+                                        if (inputBuffer.length == 4) {
+                                            val newBuffer = key
+                                            if (isValidPartialBuffer(newBuffer)) {
+                                                inputBuffer = newBuffer
+                                            }
+                                        } else if (inputBuffer.length < 4) {
+                                            val newBuffer = inputBuffer + key
+                                            if (isValidPartialBuffer(newBuffer)) {
+                                                inputBuffer = newBuffer
+                                                if (inputBuffer.length == 4) {
+                                                    onTimeSelected(formatBuffer(inputBuffer))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
         }
     }
+}
+
+@Composable
+fun KeyButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isSpecial = text == "C" || text == "DEL"
+    
+    Box(
+        modifier = modifier
+            .height(54.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (isSpecial) Color.Transparent 
+                else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (text == "DEL") {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                contentDescription = "Delete",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp)
+            )
+        } else {
+            Text(
+                text = text,
+                fontSize = if (isSpecial) 14.sp else 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isSpecial) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
+    }
+}
+
+// 格式化缓冲区为 HH:mm
+private fun formatBuffer(buffer: String): String {
+    val padded = buffer.padEnd(4, '0')
+    return "${padded.substring(0, 2)}:${padded.substring(2, 4)}"
+}
+
+// 校验部分输入是否合法（防止输入 25:00 等）
+private fun isValidPartialBuffer(buffer: String): Boolean {
+    if (buffer.isEmpty()) return true
+    
+    // 校验小时
+    if (buffer.length >= 1) {
+        val h1 = buffer[0].digitToInt()
+        if (h1 > 2) return false
+    }
+    if (buffer.length >= 2) {
+        val hour = buffer.substring(0, 2).toInt()
+        if (hour >= 24) return false
+    }
+    
+    // 校验分钟
+    if (buffer.length >= 3) {
+        val m1 = buffer[2].digitToInt()
+        if (m1 >= 6) return false
+    }
+    
+    return true
 }

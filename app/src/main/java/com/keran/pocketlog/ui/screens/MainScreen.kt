@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -28,13 +29,13 @@ fun MainScreen(
 
     Scaffold(
         bottomBar = { BottomNavBar(navController) },
-        containerColor = PaperWhite
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(PaperWhite)
+                .background(MaterialTheme.colorScheme.background)
         ) {
             NavHost(
                 navController = navController,

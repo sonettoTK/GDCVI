@@ -59,6 +59,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".AutoCheckInSettingsActivity"
+            android:exported="false"
+            android:label="设置自动签到时间"
+            android:theme="@style/Theme.PocketLog" />
     </application>
 
 </manifest>

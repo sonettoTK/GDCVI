@@ -13,6 +13,7 @@ import com.keran.pocketlog.data.model.LogEntry
 import com.keran.pocketlog.data.model.LogType
 import com.keran.pocketlog.data.service.CheckInScheduler
 import com.keran.pocketlog.data.service.CheckInService
+import com.keran.pocketlog.data.service.CheckInResult
 import com.keran.pocketlog.data.service.KeepAliveService
 import com.keran.pocketlog.data.service.Logger
 import kotlinx.coroutines.Dispatchers
@@ -119,8 +120,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 
                 val result = checkInService.sign_in(account, config.offsetRange, logger)
                 
-                val newStatus = if (result) AccountStatus.SUCCESS else AccountStatus.FAILURE
-                if (result) {
+                val newStatus = if (result.isSuccess) AccountStatus.SUCCESS else AccountStatus.FAILURE
+                if (result.isSuccess) {
                     sessionSuccessCount++
                     // Increment persistent daily success count only if it doesn't exceed total tasks
                     val currentConfig = configManager.configFlow.first()
@@ -135,7 +136,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // Update account status in memory and DB
                 val updatedAccount = account.copy(
                     status = newStatus,
-                    lastCheckInTime = if (result) SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()).format(Date()) else "执行失败"
+                    lastCheckInTime = if (result.isSuccess) result.lastCheckInTime else "执行失败",
+                    checkInCount = if (result.isSuccess) result.checkInCount else account.checkInCount
                 )
                 
                 accountDao.insertAccount(updatedAccount) // Persist last check in time and status

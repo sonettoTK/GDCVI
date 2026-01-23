@@ -13,7 +13,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,9 +30,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,22 +49,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.keran.pocketlog.R
+import com.keran.pocketlog.data.model.Account
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.keran.pocketlog.data.model.Account
 import com.keran.pocketlog.data.model.AccountStatus
 import com.keran.pocketlog.data.model.AppConfig
 import com.keran.pocketlog.data.service.AutoCheckInService
 import com.keran.pocketlog.ui.components.CustomTimePicker
 import com.keran.pocketlog.ui.theme.*
 import com.keran.pocketlog.ui.viewmodel.MainUiState
-import java.util.UUID
+
+import com.keran.pocketlog.AutoCheckInSettingsActivity
 
 @Composable
 fun DashboardScreen(
@@ -71,7 +83,6 @@ fun DashboardScreen(
 ) {
     val context = LocalContext.current
     var showDeleteDialog by remember { mutableStateOf<String?>(null) }
-    var showTimePicker by remember { mutableStateOf(false) }
 
     // Permission request logic
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -146,139 +157,35 @@ fun DashboardScreen(
     if (showDeleteDialog != null) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showDeleteDialog = null },
-            title = { Text("确认删除") },
-            text = { Text("您确定要删除此账号吗？此操作无法撤销。") },
+            title = { Text("确认删除", fontWeight = FontWeight.Bold) },
+            text = { Text("确定要删除这个账号吗？此操作无法撤销。") },
             confirmButton = {
-                androidx.compose.material3.TextButton(
+                Button(
                     onClick = {
-                        onDeleteAccount(showDeleteDialog!!)
+                        showDeleteDialog?.let(onDeleteAccount)
                         showDeleteDialog = null
-                    }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = SoftRed)
                 ) {
-                    Text("删除", color = com.keran.pocketlog.ui.theme.ErrorRed)
+                    Text("删除", color = Color.White)
                 }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = { showDeleteDialog = null }) {
-                    Text("取消", color = com.keran.pocketlog.ui.theme.InkBlack)
-                }
-            }
-        )
-    }
-
-    if (showTimePicker) {
-        var tempTime by remember { mutableStateOf(uiState.config.autoCheckInTime) }
-        var tempIsCustomDelayEnabled by remember { mutableStateOf(uiState.config.isCustomDelayEnabled) }
-        var tempCustomDelayMinutes by remember { mutableStateOf(uiState.config.customDelayMinutes.toString()) }
-        var tempIsRandomDelayEnabled by remember { mutableStateOf(uiState.config.isRandomDelayEnabled) }
-
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            title = { Text("设置自动签到时间") },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CustomTimePicker(
-                            initialTime = uiState.config.autoCheckInTime,
-                            onTimeSelected = { newTime ->
-                                tempTime = newTime
-                            }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Custom Delay Switch
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("自定义延迟", style = MaterialTheme.typography.bodyLarge)
-                        androidx.compose.material3.Switch(
-                            checked = tempIsCustomDelayEnabled,
-                            onCheckedChange = { tempIsCustomDelayEnabled = it }
-                        )
-                    }
-
-                    if (tempIsCustomDelayEnabled) {
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        androidx.compose.material3.OutlinedTextField(
-                            value = tempCustomDelayMinutes,
-                            onValueChange = {
-                                if (it.all { char -> char.isDigit() }) {
-                                    tempCustomDelayMinutes = it
-                                }
-                            },
-                            label = { Text("延迟时间 (分钟)") },
-                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // Random Delay Switch
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("随机延迟", style = MaterialTheme.typography.bodyLarge)
-                            androidx.compose.material3.Switch(
-                                checked = tempIsRandomDelayEnabled,
-                                onCheckedChange = { tempIsRandomDelayEnabled = it }
-                            )
-                        }
-
-                        Text(
-                            text = if (tempIsRandomDelayEnabled)
-                                "将在 0 到 ${tempCustomDelayMinutes.ifEmpty { "0" }} 分钟内随机延迟"
-                            else
-                                "将固定延迟 ${tempCustomDelayMinutes.ifEmpty { "0" }} 分钟",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = com.keran.pocketlog.ui.theme.TextDim,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
+                    Text("取消", color = TextSecondary)
                 }
             },
-            confirmButton = {
-                androidx.compose.material3.TextButton(
-                    onClick = {
-                        val minutes = tempCustomDelayMinutes.toIntOrNull() ?: 0
-                        onConfigUpdate(
-                            uiState.config.copy(
-                                autoCheckInTime = tempTime,
-                                isCustomDelayEnabled = tempIsCustomDelayEnabled,
-                                customDelayMinutes = minutes,
-                                isRandomDelayEnabled = tempIsRandomDelayEnabled
-                            )
-                        )
-                        showTimePicker = false
-                    }
-                ) {
-                    Text("保存", color = com.keran.pocketlog.ui.theme.InkBlack)
-                }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showTimePicker = false }) {
-                    Text("取消", color = com.keran.pocketlog.ui.theme.TextDim)
-                }
-            }
+            containerColor = Color.White,
+            titleContentColor = TextPrimary,
+            textContentColor = TextSecondary
         )
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 100.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SoftBg),
+        contentPadding = PaddingValues(bottom = 120.dp) // Adjusted for new nav bar
     ) {
         // Header
         item {
@@ -302,7 +209,9 @@ fun DashboardScreen(
                 onToggle = { enabled ->
                     onConfigUpdate(uiState.config.copy(autoCheckInEnabled = enabled))
                 },
-                onTimeClick = { showTimePicker = true }
+                onTimeClick = {
+                    context.startActivity(Intent(context, AutoCheckInSettingsActivity::class.java))
+                }
             )
         }
 
@@ -312,25 +221,26 @@ fun DashboardScreen(
                 onClick = onRunAll,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 30.dp)
-                    .height(56.dp),
+                    .padding(horizontal = 24.dp)
+                    .height(60.dp)
+                    .shadow(10.dp, RoundedCornerShape(20.dp), spotColor = SoftBlue.copy(alpha = 0.3f)),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = InkBlack,
+                    containerColor = SoftBlue,
                     contentColor = Color.White
                 ),
-                shape = RectangleShape // Minimalist sharp corners
+                shape = RoundedCornerShape(20.dp)
             ) {
                 Text(
-                    text = "执行所有待办任务",
-                    style = MaterialTheme.typography.labelLarge,
-                    letterSpacing = 1.sp
+                    text = "立即执行所有任务",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
 
         // Section Title
         item {
-            SectionTitle("账号名录")
+            SectionTitle("账号列表")
         }
 
         // Account List
@@ -348,16 +258,16 @@ fun DashboardScreen(
                 onClick = onAddAccount,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 30.dp, vertical = 20.dp)
-                    .height(50.dp)
-                    .border(1.dp, InkBlack, RectangleShape),
+                    .padding(horizontal = 24.dp, vertical = 20.dp)
+                    .height(56.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.Transparent,
-                    contentColor = InkBlack
+                    containerColor = Color.White,
+                    contentColor = SoftBlue
                 ),
-                shape = RectangleShape
+                shape = RoundedCornerShape(20.dp),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
             ) {
-                Text(text = "+ 录入新账号")
+                Text(text = "+ 录入新账号", fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -365,37 +275,39 @@ fun DashboardScreen(
 
 @Composable
 fun HeaderSection() {
-    val dateText = remember {
-        val dateFormat = java.text.SimpleDateFormat("'VOL.' MM / yyyy", java.util.Locale.ENGLISH)
-        dateFormat.format(java.util.Date())
-    }
-
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 40.dp, bottom = 20.dp, start = 30.dp, end = 30.dp)
+            .padding(top = 50.dp, bottom = 20.dp, start = 24.dp, end = 24.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-            .fillMaxWidth()
-                .border(width = 0.dp, color = Color.Transparent) // Placeholder
-                .padding(bottom = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
-        ) {
+        Column {
             Text(
-                text = "CheckIn",
-                style = MaterialTheme.typography.displaySmall, // Using Serif font from theme
-                fontSize = 32.sp
+                text = "概览",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
             )
             Text(
-                text = dateText,
-                style = MaterialTheme.typography.labelSmall,
-                color = TextDim,
-                letterSpacing = 2.sp
+                text = "欢迎回来，美好的一天！",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary
             )
         }
-        Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(InkBlack))
+        // Avatar Placeholder
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .background(IconBgBlue, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .background(SoftBlue, CircleShape)
+            )
+        }
     }
 }
 
@@ -404,41 +316,55 @@ fun StatsSection(activeAccounts: Int, completedTasks: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 30.dp, vertical = 30.dp),
+            .padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         StatCard(
             label = "活跃账号",
             value = activeAccounts.toString().padStart(2, '0'),
+            iconColor = SoftBlue,
+            bgColor = IconBgBlue,
             modifier = Modifier.weight(1f)
         )
         StatCard(
             label = "今日签到",
             value = completedTasks,
+            iconColor = SoftGreen,
+            bgColor = IconBgGreen,
             modifier = Modifier.weight(1f)
         )
     }
 }
 
 @Composable
-fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+fun StatCard(
+    label: String, 
+    value: String, 
+    iconColor: Color, 
+    bgColor: Color, 
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier
-            .border(1.dp, BorderLine)
-            .background(Color.White)
-            .padding(20.dp)
+            .shadow(5.dp, RoundedCornerShape(20.dp), spotColor = Color(0x05000000))
+            .background(Color.White, RoundedCornerShape(20.dp))
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Box(
+            modifier = Modifier
+                .size(50.dp)
+                .background(bgColor, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = value, fontWeight = FontWeight.Bold, color = iconColor, fontSize = 18.sp)
+        }
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = TextDim,
-            letterSpacing = 1.sp
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.displaySmall,
-            fontSize = 32.sp
+            color = TextSecondary,
+            fontWeight = FontWeight.Bold
         )
     }
 }
@@ -449,72 +375,89 @@ fun AutoCheckInSection(
     onToggle: (Boolean) -> Unit,
     onTimeClick: () -> Unit
 ) {
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 30.dp, vertical = 10.dp)
-            .border(1.dp, BorderLine)
-            .background(Color.White)
-            .padding(20.dp)
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp)
+            .shadow(5.dp, RoundedCornerShape(20.dp), spotColor = Color(0x05000000))
+            .background(Color.White, RoundedCornerShape(20.dp))
+            .padding(20.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clickable { onTimeClick() }
         ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .background(IconBgBlue, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_schedule_24dp),
+                    contentDescription = null,
+                    tint = SoftBlue,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(16.dp))
             Column {
                 Text(
                     text = "每日自动签到",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                if (config.autoCheckInEnabled) {
-                    Text(
-                        text = "将在 ${config.autoCheckInTime} 执行",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkBlack,
-                        modifier = Modifier.clickable { onTimeClick() }
-                    )
-                } else {
-                    Text(
-                        text = "已关闭",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextDim
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (config.autoCheckInEnabled) {
+                        Text(
+                            text = "将在 ${config.autoCheckInTime} 执行",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SoftBlue
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Set time",
+                            tint = SoftBlue,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    } else {
+                        Text(
+                            text = "已关闭",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
                 }
             }
-            androidx.compose.material3.Switch(
-                checked = config.autoCheckInEnabled,
-                onCheckedChange = onToggle,
-                colors = androidx.compose.material3.SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = InkBlack,
-                    uncheckedThumbColor = InkBlack,
-                    uncheckedTrackColor = Color.White,
-                    uncheckedBorderColor = InkBlack
-                )
-            )
         }
+        
+        androidx.compose.material3.Switch(
+            checked = config.autoCheckInEnabled,
+            onCheckedChange = onToggle,
+            colors = androidx.compose.material3.SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = SoftBlue,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color(0xFFE2E8F0),
+                uncheckedBorderColor = Color.Transparent
+            )
+        )
     }
 }
 
 @Composable
 fun SectionTitle(title: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 30.dp, end = 30.dp, top = 30.dp, bottom = 20.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontSize = 18.sp
-        )
-        Spacer(modifier = Modifier.width(15.dp))
-        Box(modifier = Modifier.weight(1f).height(1.dp).background(BorderLine))
-    }
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        color = TextPrimary,
+        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -523,41 +466,53 @@ fun AccountItem(account: Account, onClick: () -> Unit, onLongClick: () -> Unit) 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 6.dp)
+            .shadow(2.dp, RoundedCornerShape(16.dp), spotColor = Color(0x05000000))
+            .background(Color.White, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .padding(horizontal = 30.dp, vertical = 20.dp),
+            .padding(16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
-            Text(
-                text = "${account.username} / ${if(account.note.isNotEmpty()) account.note else "无备注"}", 
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .background(
+                        when(account.status) {
+                            AccountStatus.SUCCESS -> SoftGreen
+                            AccountStatus.FAILURE -> SoftRed
+                            else -> SoftYellow
+                        }, 
+                        CircleShape
+                    )
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = if (account.lastCheckInTime == "从未执行") "待执行签到" else "上一次更新: ${account.lastCheckInTime}",
-                style = MaterialTheme.typography.bodySmall,
-                color = TextDim
-            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = account.username,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Text(
+                    text = if (account.note.isNotEmpty()) account.note else "无备注",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+                Text(
+                    text = "打卡: ${account.checkInCount}次 | 活跃: ${account.lastCheckInTime}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary.copy(alpha = 0.7f)
+                )
+            }
         }
         
-        // Status Dot
-        val dotColor = when(account.status) {
-            AccountStatus.SUCCESS -> SageGreen
-            AccountStatus.FAILURE, AccountStatus.ERROR -> Color(0xFFA04040)
-            AccountStatus.RUNNING -> ClayGold
-            else -> BorderLine
-        }
-        
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .background(dotColor, CircleShape)
-            )
+        // Chevron
+        Text("›", color = Color(0xFFCBD5E0), fontSize = 24.sp, fontWeight = FontWeight.Light)
     }
-    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 30.dp).height(1.dp).background(BorderLine))
 }

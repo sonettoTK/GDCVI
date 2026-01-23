@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PocketLog 极简高定数字键盘</title>
+    <style>
+        :root {
+            --primary-blue: #4F86F7;
+            --accent-glow: rgba(79, 134, 247, 0.15);
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --key-bg: #334155;
+        }
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            margin: 0;
+            padding: 40px 20px;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+        }
+        .phone-mockup {
+            width: 340px;
+            height: 620px;
+            background: var(--card-bg);
+            border-radius: 48px;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.6);
+            border: 10px solid #334155;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .app-bar {
+            height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .content {
+            flex: 1;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 时间显示区域 - 极简大气 */
+        .time-display-container {
+            margin: 20px 0 40px;
+            text-align: center;
+        }
+        .time-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-dim);
+            margin-bottom: 8px;
+        }
+        .time-value {
+            font-size: 64px;
+            font-weight: 800;
+            color: var(--primary-blue);
+            font-variant-numeric: tabular-nums;
+            text-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        /* 快捷时间芯片 - 优雅高效 */
+        .quick-chips {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+            scrollbar-width: none;
+        }
+        .quick-chips::-webkit-scrollbar { display: none; }
+        .chip {
+            padding: 8px 16px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+            color: var(--text-main);
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .chip:active {
+            background: var(--primary-blue);
+            border-color: var(--primary-blue);
+            transform: scale(0.95);
+        }
+
+        /* 重新设计的键盘 - 质感与间距 */
+        .numpad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-top: auto;
+        }
+        .key {
+            aspect-ratio: 1.5 / 1;
+            background: var(--key-bg);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            font-weight: 600;
+            transition: all 0.15s;
+            cursor: pointer;
+            border: 1px solid transparent;
+        }
+        .key:active {
+            background: #475569;
+            transform: scale(0.92);
+            border-color: rgba(255,255,255,0.1);
+        }
+        .key.special {
+            color: var(--text-dim);
+            font-size: 14px;
+            background: transparent;
+        }
+        .key.action {
+            background: var(--primary-blue);
+            color: white;
+            grid-column: span 3;
+            aspect-ratio: auto;
+            height: 60px;
+            margin-top: 10px;
+            box-shadow: 0 10px 20px rgba(79, 134, 247, 0.3);
+        }
+
+        /* 装饰背景 */
+        .bg-glow {
+            position: absolute;
+            top: -100px;
+            right: -100px;
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="phone-mockup">
+        <div class="bg-glow"></div>
+        <div class="app-bar">自动签到设置</div>
+        
+        <div class="content">
+            <div class="time-display-container">
+                <div class="time-label">Execution Time</div>
+                <div class="time-value">07:30</div>
+            </div>
+
+            <div class="quick-chips">
+                <div class="chip">07:00</div>
+                <div class="chip">07:30</div>
+                <div class="chip">08:00</div>
+                <div class="chip">08:30</div>
+                <div class="chip">09:00</div>
+            </div>
+
+            <div class="numpad">
+                <div class="key">1</div><div class="key">2</div><div class="key">3</div>
+                <div class="key">4</div><div class="key">5</div><div class="key">6</div>
+                <div class="key">7</div><div class="key">8</div><div class="key">9</div>
+                <div class="key special">CLEAR</div><div class="key">0</div><div class="key special">DELETE</div>
+                <div class="key action">CONFIRM & SAVE</div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
