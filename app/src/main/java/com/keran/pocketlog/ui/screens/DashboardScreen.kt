@@ -375,77 +375,114 @@ fun AutoCheckInSection(
     onToggle: (Boolean) -> Unit,
     onTimeClick: () -> Unit
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
             .padding(bottom = 24.dp)
             .shadow(5.dp, RoundedCornerShape(20.dp), spotColor = Color(0x05000000))
             .background(Color.White, RoundedCornerShape(20.dp))
-            .padding(20.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(20.dp)
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.clickable { onTimeClick() }
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .background(IconBgBlue, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable { onTimeClick() }
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_schedule_24dp),
-                    contentDescription = null,
-                    tint = SoftBlue,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(16.dp))
-            Column {
-                Text(
-                    text = "每日自动签到",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (config.autoCheckInEnabled) {
-                        Text(
-                            text = "将在 ${config.autoCheckInTime} 执行",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SoftBlue
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Set time",
-                            tint = SoftBlue,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    } else {
-                        Text(
-                            text = "已关闭",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
-                        )
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .background(IconBgBlue, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_schedule_24dp),
+                        contentDescription = null,
+                        tint = SoftBlue,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Column {
+                    Text(
+                        text = "每日自动签到",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (config.autoCheckInEnabled) {
+                            Text(
+                                text = "将在 ${config.autoCheckInTime} 执行",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SoftBlue
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Set time",
+                                tint = SoftBlue,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        } else {
+                            Text(
+                                text = "已关闭",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                        }
                     }
                 }
             }
+            
+            androidx.compose.material3.Switch(
+                checked = config.autoCheckInEnabled,
+                onCheckedChange = onToggle,
+                colors = androidx.compose.material3.SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = SoftBlue,
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = Color(0xFFE2E8F0),
+                    uncheckedBorderColor = Color.Transparent
+                )
+            )
         }
         
-        androidx.compose.material3.Switch(
-            checked = config.autoCheckInEnabled,
-            onCheckedChange = onToggle,
-            colors = androidx.compose.material3.SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = SoftBlue,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFE2E8F0),
-                uncheckedBorderColor = Color.Transparent
-            )
-        )
+        // 显示下次打卡时间
+        if (config.autoCheckInEnabled && config.nextScheduledCheckInTime > 0) {
+            Spacer(modifier = Modifier.height(12.dp))
+            val nextTimeText = remember(config.nextScheduledCheckInTime) {
+                val sdf = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+                "下次打卡: ${sdf.format(java.util.Date(config.nextScheduledCheckInTime))}"
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(IconBgBlue, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_schedule_24dp),
+                        contentDescription = null,
+                        tint = SoftBlue,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = nextTimeText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SoftBlue,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
     }
 }
 
