@@ -15,6 +15,7 @@ import com.keran.pocketlog.data.service.CheckInScheduler
 import com.keran.pocketlog.data.service.CheckInService
 import com.keran.pocketlog.data.service.CheckInResult
 import com.keran.pocketlog.data.service.KeepAliveService
+import com.keran.pocketlog.data.service.HelperService
 import com.keran.pocketlog.data.service.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,12 +72,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // Restore keep-alive service if enabled
             if (currentConfig.isKeepAliveEnabled) {
                 KeepAliveService.start(getApplication())
+                HelperService.start(getApplication())
             }
 
             if (currentConfig.autoCheckInEnabled) {
                 scheduler.scheduleDailyCheckIn(currentConfig)
                 addLog("已同步自动签到计划: ${currentConfig.autoCheckInTime}", LogType.INFO)
             }
+            
+            // 无论是否启用自动签到，都启动看门狗以确保闹钟状态被监控
+            CheckInScheduler(getApplication())
 
             // Check and reset daily stats
             checkAndResetDailyStats()

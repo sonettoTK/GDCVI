@@ -1,5 +1,6 @@
 package com.keran.pocketlog.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,12 @@ fun MainScreen(
     val navController = rememberNavController()
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+
+    // 拦截返回键，直接退出应用而不是返回上一个标签页
+    BackHandler {
+        // 直接退出应用
+        (context as? android.app.Activity)?.finish()
+    }
 
     Scaffold(
         bottomBar = { BottomNavBar(navController) },

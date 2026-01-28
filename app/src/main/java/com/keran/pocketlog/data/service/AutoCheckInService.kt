@@ -10,6 +10,9 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import com.keran.pocketlog.R
 import com.keran.pocketlog.MainActivity
 import com.keran.pocketlog.data.local.AccountDao
@@ -26,6 +29,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 class AutoCheckInService : Service() {
 
@@ -43,11 +47,14 @@ class AutoCheckInService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(NOTIFICATION_ID, createNotification("正在准备自动签到..."))
+        val action = intent?.action
+        val isRetry = action == ACTION_CHECK_IN_RETRY
+        
+        startForeground(NOTIFICATION_ID, createNotification(if (isRetry) "正在重试失败的签到..." else "正在准备自动签到..."))
 
         serviceScope.launch {
             try {
-                performCheckIn()
+                performCheckIn(isRetry)
             } catch (e: Exception) {
                 Log.e(TAG, "Error performing auto check-in", e)
                 updateNotification("自动签到执行出错")
@@ -57,6 +64,12 @@ class AutoCheckInService : Service() {
                 if (config.autoCheckInEnabled) {
                     CheckInScheduler(applicationContext).scheduleDailyCheckIn(config)
                 }
+                
+                // 调度5分钟后的重试检查
+                if (!isRetry) {
+                    scheduleRetryCheck()
+                }
+                
                 stopForeground(true)
                 stopSelf()
             }
@@ -65,7 +78,7 @@ class AutoCheckInService : Service() {
         return START_STICKY
     }
 
-    private suspend fun performCheckIn() {
+    private suspend fun performCheckIn(isRetry: Boolean) {
         val accounts = accountDao.getAllAccounts().first()
         val config = configManager.configFlow.first()
         
@@ -77,16 +90,29 @@ class AutoCheckInService : Service() {
         var successCount = 0
         var failCount = 0
 
+        // 如果是重试，只处理失败的账号
+        val targetAccounts = if (isRetry) {
+            accounts.filter { 
+                it.status.name == "FAILURE" || it.status.name == "ERROR" || it.lastCheckInTime == "执行失败"
+            }
+        } else {
+            accounts
+        }
+        
+        if (targetAccounts.isEmpty()) {
+            updateNotification(if (isRetry) "没有需要重试的账号" else "没有可执行的账号")
+            return
+        }
+
         // Reset status for running
-        accounts.forEach { account ->
+        targetAccounts.forEach { account ->
              accountDao.insertAccount(account.copy(status = AccountStatus.RUNNING))
         }
 
-        accounts.forEachIndexed { index, account ->
-            updateNotification("正在执行: ${account.username} (${index + 1}/${accounts.size})")
+        targetAccounts.forEachIndexed { index, account ->
+            updateNotification("${if (isRetry) "重试" else "正在执行"}: ${account.username} (${index + 1}/${targetAccounts.size})")
             
             // Re-use the logic from CheckInService
-            // Note: We need a dummy logger here or simple logcat logger
             val logger = object : Logger {
                 override fun log(message: String, type: LogType) {
                     Log.d(TAG, "[${account.username}] $message")
@@ -107,11 +133,28 @@ class AutoCheckInService : Service() {
         }
 
         // Update daily stats
-        val totalAccounts = accounts.size
-        val newCount = (config.todaySuccessCount + successCount).coerceAtMost(totalAccounts)
-        configManager.updateConfig(config.copy(todaySuccessCount = newCount))
+        if (!isRetry) {
+            val totalAccounts = accounts.size
+            val newCount = (config.todaySuccessCount + successCount).coerceAtMost(totalAccounts)
+            configManager.updateConfig(config.copy(todaySuccessCount = newCount))
+        }
 
-        updateNotification("自动签到完成: 成功 $successCount, 失败 $failCount", true)
+        updateNotification("${if (isRetry) "重试" else "自动签到"}完成: 成功 $successCount, 失败 $failCount", true)
+    }
+    
+    private fun scheduleRetryCheck() {
+        Log.d(TAG, "调度5分钟后的重试检查...")
+        
+        val retryWorkRequest = OneTimeWorkRequestBuilder<CheckInRetryWorker>()
+            .setInitialDelay(5, TimeUnit.MINUTES)
+            .addTag("check_in_retry")
+            .build()
+        
+        WorkManager.getInstance(applicationContext).enqueueUniqueWork(
+            "check_in_retry",
+            ExistingWorkPolicy.REPLACE,
+            retryWorkRequest
+        )
     }
 
     private fun createNotification(content: String): Notification {
@@ -171,6 +214,7 @@ class AutoCheckInService : Service() {
         private const val TAG = "AutoCheckInService"
         const val CHANNEL_ID = "auto_check_in_channel_v3"
         private const val NOTIFICATION_ID = 1001
+        private const val ACTION_CHECK_IN_RETRY = "com.keran.pocketlog.ACTION_CHECK_IN_RETRY"
 
         fun ensureNotificationChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

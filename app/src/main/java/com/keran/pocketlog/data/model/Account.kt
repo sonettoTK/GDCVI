@@ -46,5 +46,6 @@ data class AppConfig(
     val customDelayMinutes: Int = 0,
     val isRandomDelayEnabled: Boolean = false,
     val isKeepAliveEnabled: Boolean = false,
-    val isHideBackgroundCardEnabled: Boolean = false
+    val isHideBackgroundCardEnabled: Boolean = false,
+    val nextScheduledCheckInTime: Long = 0L // 下一次定时签到的时间戳，用于看门狗检查
 )

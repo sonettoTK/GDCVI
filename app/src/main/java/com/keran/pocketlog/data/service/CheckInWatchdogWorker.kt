@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import com.keran.pocketlog.data.local.AppConfigManager
 import kotlinx.coroutines.flow.first
 import java.util.Calendar
+import java.util.Date
 
 class CheckInWatchdogWorker(
     context: Context,
@@ -32,34 +33,74 @@ class CheckInWatchdogWorker(
                 return Result.success()
             }
             
-            // 优化: 检查闹钟是否存在
-            val alarmExists = checkIfAlarmExists()
-            Log.d("WatchdogWorker", "闹钟存在性检查结果: $alarmExists")
+            val currentTime = System.currentTimeMillis()
+            val savedNextCheckInTime = config.nextScheduledCheckInTime
             
-            if (!alarmExists) {
-                Log.w("WatchdogWorker", "检测到闹钟丢失，正在重新调度...")
-                // 重新调度闹钟
+            Log.d("WatchdogWorker", "当前时间: ${Date(currentTime)}, 保存的签到时间: ${if (savedNextCheckInTime > 0) Date(savedNextCheckInTime) else "未设置"}")
+            
+            // 检查1：如果保存的签到时间已过，说明闹钟没有触发，需要重新调度
+            if (savedNextCheckInTime > 0 && currentTime > savedNextCheckInTime + 5 * 60 * 1000L) {
+                // 给5分钟的缓冲时间
+                Log.w("WatchdogWorker", "检测到签到时间已过但闹钟未触发，重新调度...")
                 CheckInScheduler(context).scheduleDailyCheckIn(config)
-                Log.d("WatchdogWorker", "闹钟已从看门狗重新调度")
-            } else {
-                Log.d("WatchdogWorker", "闹钟正常，无需重新调度")
-                
-                // 可选: 检查闹钟时间是否正确（防止时间漂移）
-                val nextAlarmTime = getNextAlarmTime()
-                val expectedTime = calculateExpectedAlarmTime(config)
-                
-                if (nextAlarmTime > 0 && kotlin.math.abs(nextAlarmTime - expectedTime) > 5 * 60 * 1000) {
-                    Log.w("WatchdogWorker", "检测到闹钟时间异常，正在重新调度...")
-                    Log.d("WatchdogWorker", "当前闹钟时间: ${Calendar.getInstance().apply { timeInMillis = nextAlarmTime }.time}")
-                    Log.d("WatchdogWorker", "期望闹钟时间: ${Calendar.getInstance().apply { timeInMillis = expectedTime }.time}")
-                    CheckInScheduler(context).scheduleDailyCheckIn(config)
-                }
+                return Result.success()
             }
             
+            // 检查2：检查AlarmManager中是否真的设置了闹钟（Android S+）
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val nextAlarm = alarmManager.nextAlarmClock
+                if (nextAlarm == null || nextAlarm.triggerTime <= currentTime) {
+                    Log.w("WatchdogWorker", "AlarmManager中没有有效的闹钟，重新调度...")
+                    CheckInScheduler(context).scheduleDailyCheckIn(config)
+                    return Result.success()
+                }
+                
+                // 检查闹钟时间是否与保存的时间相差太大（超过10分钟）
+                if (savedNextCheckInTime > 0) {
+                    val timeDiff = kotlin.math.abs(nextAlarm.triggerTime - savedNextCheckInTime)
+                    if (timeDiff > 10 * 60 * 1000L) {
+                        Log.w("WatchdogWorker", "闹钟时间与保存时间相差过大(${timeDiff / 60000}分钟)，重新调度...")
+                        CheckInScheduler(context).scheduleDailyCheckIn(config)
+                        return Result.success()
+                    }
+                }
+                
+                Log.d("WatchdogWorker", "闹钟检查正常，下次触发: ${Date(nextAlarm.triggerTime)}")
+            } else {
+                // Android S以下版本，使用PendingIntent检查
+                val alarmExists = checkIfAlarmExists()
+                if (!alarmExists) {
+                    Log.w("WatchdogWorker", "检测到闹钟丢失，正在重新调度...")
+                    CheckInScheduler(context).scheduleDailyCheckIn(config)
+                    return Result.success()
+                }
+                
+                // 检查保存的时间是否合理
+                if (savedNextCheckInTime > 0) {
+                    val expectedTime = calculateExpectedAlarmTime(config)
+                    val timeDiff = kotlin.math.abs(savedNextCheckInTime - expectedTime)
+                    if (timeDiff > 10 * 60 * 1000L && currentTime < savedNextCheckInTime) {
+                        // 时间漂移较大，但还没到时间，重新调度
+                        Log.w("WatchdogWorker", "检测到时间漂移(${timeDiff / 60000}分钟)，重新调度...")
+                        CheckInScheduler(context).scheduleDailyCheckIn(config)
+                        return Result.success()
+                    }
+                }
+                
+                Log.d("WatchdogWorker", "闹钟检查正常")
+            }
+            
+            // 检查3：如果保存的时间为0（异常情况），重新调度
+            if (savedNextCheckInTime <= 0) {
+                Log.w("WatchdogWorker", "保存的签到时间无效，重新调度...")
+                CheckInScheduler(context).scheduleDailyCheckIn(config)
+                return Result.success()
+            }
+            
+            Log.d("WatchdogWorker", "所有检查通过，无需操作")
             return Result.success()
         } catch (e: Exception) {
             Log.e("WatchdogWorker", "看门狗执行时发生错误", e)
-            // 对于可重试的错误，返回Result.retry()
             return if (isRetryableError(e)) {
                 Log.d("WatchdogWorker", "错误可重试，将在稍后重试")
                 Result.retry()
@@ -71,7 +112,7 @@ class CheckInWatchdogWorker(
     }
     
     /**
-     * 检查是否存在活跃的签到闹钟
+     * 检查是否存在活跃的签到闹钟（通过PendingIntent）
      */
     private fun checkIfAlarmExists(): Boolean {
         return try {
@@ -103,24 +144,7 @@ class CheckInWatchdogWorker(
     }
     
     /**
-     * 获取下一个闹钟时间（如果可能）
-     */
-    private fun getNextAlarmTime(): Long {
-        return try {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                alarmManager.nextAlarmClock?.triggerTime ?: 0L
-            } else {
-                // 对于较老的Android版本，无法直接获取下一个闹钟时间
-                0L
-            }
-        } catch (e: Exception) {
-            Log.e("WatchdogWorker", "获取下一个闹钟时间时发生错误", e)
-            0L
-        }
-    }
-    
-    /**
-     * 计算期望的闹钟时间
+     * 计算期望的闹钟时间（用于对比检查）
      */
     private fun calculateExpectedAlarmTime(config: com.keran.pocketlog.data.model.AppConfig): Long {
         val parts = config.autoCheckInTime.split(":")
@@ -148,7 +172,6 @@ class CheckInWatchdogWorker(
      * 判断错误是否可重试
      */
     private fun isRetryableError(e: Exception): Boolean {
-        // 网络相关错误、临时性错误可重试
         return e is java.net.SocketTimeoutException ||
                e is java.net.UnknownHostException ||
                e.message?.contains("timeout", ignoreCase = true) == true ||

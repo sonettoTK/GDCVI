@@ -24,6 +24,7 @@ class AppConfigManager(private val context: Context) {
         val IS_RANDOM_DELAY_ENABLED = booleanPreferencesKey("is_random_delay_enabled")
         val IS_KEEP_ALIVE_ENABLED = booleanPreferencesKey("is_keep_alive_enabled")
         val IS_HIDE_BACKGROUND_CARD_ENABLED = booleanPreferencesKey("is_hide_background_card_enabled")
+        val NEXT_SCHEDULED_CHECK_IN_TIME = longPreferencesKey("next_scheduled_check_in_time")
     }
 
     val configFlow: Flow<AppConfig> = context.dataStore.data
@@ -39,6 +40,7 @@ class AppConfigManager(private val context: Context) {
             val isRandomDelayEnabled = preferences[PreferencesKeys.IS_RANDOM_DELAY_ENABLED] ?: false
             val isKeepAliveEnabled = preferences[PreferencesKeys.IS_KEEP_ALIVE_ENABLED] ?: false
             val isHideBackgroundCardEnabled = preferences[PreferencesKeys.IS_HIDE_BACKGROUND_CARD_ENABLED] ?: false
+            val nextScheduledCheckInTime = preferences[PreferencesKeys.NEXT_SCHEDULED_CHECK_IN_TIME] ?: 0L
             
             AppConfig(
                 offsetRange, 
@@ -51,7 +53,8 @@ class AppConfigManager(private val context: Context) {
                 customDelayMinutes,
                 isRandomDelayEnabled,
                 isKeepAliveEnabled,
-                isHideBackgroundCardEnabled
+                isHideBackgroundCardEnabled,
+                nextScheduledCheckInTime
             )
         }
 
@@ -68,6 +71,7 @@ class AppConfigManager(private val context: Context) {
             preferences[PreferencesKeys.IS_RANDOM_DELAY_ENABLED] = config.isRandomDelayEnabled
             preferences[PreferencesKeys.IS_KEEP_ALIVE_ENABLED] = config.isKeepAliveEnabled
             preferences[PreferencesKeys.IS_HIDE_BACKGROUND_CARD_ENABLED] = config.isHideBackgroundCardEnabled
+            preferences[PreferencesKeys.NEXT_SCHEDULED_CHECK_IN_TIME] = config.nextScheduledCheckInTime
         }
     }
 }

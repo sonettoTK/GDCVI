@@ -10,6 +10,8 @@ import android.os.Build
 import android.util.Log
 import androidx.work.*
 import com.keran.pocketlog.MainActivity
+import com.keran.pocketlog.data.local.AppConfigManager
+import kotlinx.coroutines.flow.first
 import java.util.Calendar
 import java.util.Date
 import java.util.concurrent.TimeUnit
@@ -20,9 +22,10 @@ import kotlin.random.Random
 class CheckInScheduler(private val context: Context) {
 
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    private val configManager = AppConfigManager(context)
 
     @SuppressLint("ScheduleExactAlarm")
-    fun scheduleDailyCheckIn(config: AppConfig) {
+    suspend fun scheduleDailyCheckIn(config: AppConfig) {
         Log.d("CheckInScheduler", "开始调度每日签到，配置: enabled=${config.autoCheckInEnabled}, time=${config.autoCheckInTime}")
 
         // Ensure watchdog is running
@@ -32,6 +35,14 @@ class CheckInScheduler(private val context: Context) {
         val alarmTime = calculateAlarmTime(config)
         val calendar = Calendar.getInstance().apply {
             timeInMillis = alarmTime
+        }
+
+        // 保存下一次签到时间到配置中（用于看门狗检查）
+        try {
+            configManager.updateConfig(config.copy(nextScheduledCheckInTime = alarmTime))
+            Log.d("CheckInScheduler", "已保存下一次签到时间: ${Date(alarmTime)}")
+        } catch (e: Exception) {
+            Log.e("CheckInScheduler", "保存下一次签到时间失败", e)
         }
 
         cancelCheckInAlarmOnly()
@@ -80,6 +91,9 @@ class CheckInScheduler(private val context: Context) {
         } catch (e: Exception) {
             Log.e("CheckInScheduler", "Alarm scheduling failed", e)
         }
+        
+        // 调度备用 JobScheduler
+        CheckInJobService.scheduleBackupJob(context, config.copy(nextScheduledCheckInTime = alarmTime))
     }
 
     fun cancelCheckIn() {
@@ -89,6 +103,19 @@ class CheckInScheduler(private val context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(WATCHDOG_WORK_NAME)
 
         cancelCheckInAlarmOnly()
+        
+        // 取消备用 JobScheduler
+        CheckInJobService.cancelBackupJob(context)
+        
+        // 清除保存的签到时间
+        kotlinx.coroutines.runBlocking {
+            try {
+                val config = configManager.configFlow.first()
+                configManager.updateConfig(config.copy(nextScheduledCheckInTime = 0L))
+            } catch (e: Exception) {
+                Log.e("CheckInScheduler", "清除签到时间失败", e)
+            }
+        }
         
         Log.d("CheckInScheduler", "签到调度和看门狗已取消")
     }
@@ -125,9 +152,9 @@ class CheckInScheduler(private val context: Context) {
             .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
             .build()
 
-        // 修复: 将检查间隔从30分钟缩短到15分钟以提高可靠性
+        // 使用更短的检查间隔（10分钟）以提高可靠性
         val watchdogRequest = PeriodicWorkRequestBuilder<CheckInWatchdogWorker>(
-            15, TimeUnit.MINUTES // 从30分钟改为15分钟
+            10, TimeUnit.MINUTES
         )
             .setConstraints(constraints)
             .addTag(WATCHDOG_WORK_NAME)
@@ -138,18 +165,19 @@ class CheckInScheduler(private val context: Context) {
             ExistingPeriodicWorkPolicy.UPDATE,
             watchdogRequest
         )
-        Log.d("CheckInScheduler", "看门狗任务已入队，检查间隔: 15分钟")
+        Log.d("CheckInScheduler", "看门狗任务已入队，检查间隔: 10分钟")
     }
 
     companion object {
         private const val ACTION_CHECK_IN = "com.keran.pocketlog.ACTION_CHECK_IN"
         private const val CHECK_IN_REQUEST_CODE = 1001
         private const val CHECK_IN_SHOW_REQUEST_CODE = 1002
-        private const val WATCHDOG_WORK_NAME = "check_in_watchdog"
+        const val WATCHDOG_WORK_NAME = "check_in_watchdog"
     }
 
     /**
-     * 计算闹钟时间，确保不会因为延迟而跨天
+     * 计算闹钟时间
+     * 修复：正确处理跨天情况，确保闹钟设置在正确的时间点
      */
     private fun calculateAlarmTime(config: AppConfig): Long {
         val parts = config.autoCheckInTime.split(":")
@@ -158,44 +186,70 @@ class CheckInScheduler(private val context: Context) {
         val hour = parts[0].toIntOrNull() ?: 7
         val minute = parts[1].toIntOrNull() ?: 0
 
-        val calendar = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
+        val calendar = Calendar.getInstance()
+        val currentTime = System.currentTimeMillis()
+        
+        // 设置目标时间（今天）
+        calendar.set(Calendar.HOUR_OF_DAY, hour)
+        calendar.set(Calendar.MINUTE, minute)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
 
-        // 如果时间已过，设置为明天
-        if (calendar.timeInMillis <= System.currentTimeMillis()) {
-            calendar.add(Calendar.DAY_OF_YEAR, 1)
-        }
-
-        // 应用延迟，但要确保不会跨天
-        if (config.isCustomDelayEnabled) {
-            val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L) // 最多2小时延迟
-            val delayMillis = if (config.isRandomDelayEnabled) {
-                Random.nextLong(0, maxDelay)
+        // 计算延迟
+        var delayMillis = 0L
+        if (config.isCustomDelayEnabled && config.customDelayMinutes > 0) {
+            val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L) // 最多2小时
+            delayMillis = if (config.isRandomDelayEnabled) {
+                Random.nextLong(0, maxDelay + 1)
             } else {
                 config.customDelayMinutes * 60 * 1000L
             }
-            
-            // 检查延迟后是否会跨天
-            val delayedTime = calendar.timeInMillis + delayMillis
-            val nextDayStart = calendar.apply { add(Calendar.DAY_OF_YEAR, 1) }.apply { 
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }.timeInMillis
-            
-            if (delayedTime >= nextDayStart) {
-                // 如果延迟会导致跨天，则减少延迟时间，确保在当天完成
-                calendar.timeInMillis = nextDayStart + 60 * 1000L // 设置为明天的00:01
+        }
+
+        // 检查加上延迟后是否会跨天
+        val targetTimeToday = calendar.timeInMillis + delayMillis
+        val endOfToday = Calendar.getInstance().apply {
+            timeInMillis = currentTime
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
+        }.timeInMillis
+
+        if (targetTimeToday > endOfToday) {
+            // 延迟会导致跨天，设置为明天的目标时间（不加延迟，明天再处理延迟）
+            calendar.add(Calendar.DAY_OF_YEAR, 1)
+            // 明天的延迟重新计算
+            if (config.isCustomDelayEnabled && config.customDelayMinutes > 0) {
+                val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L)
+                delayMillis = if (config.isRandomDelayEnabled) {
+                    Random.nextLong(0, maxDelay + 1)
+                } else {
+                    config.customDelayMinutes * 60 * 1000L
+                }
             } else {
-                calendar.timeInMillis += delayMillis
+                delayMillis = 0L
             }
         }
 
-        return calendar.timeInMillis
+        // 如果目标时间已过（且没有跨天问题），设置为明天
+        if (calendar.timeInMillis + delayMillis <= currentTime) {
+            calendar.add(Calendar.DAY_OF_YEAR, 1)
+            // 明天的延迟重新计算
+            if (config.isCustomDelayEnabled && config.customDelayMinutes > 0) {
+                val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L)
+                delayMillis = if (config.isRandomDelayEnabled) {
+                    Random.nextLong(0, maxDelay + 1)
+                } else {
+                    config.customDelayMinutes * 60 * 1000L
+                }
+            } else {
+                delayMillis = 0L
+            }
+        }
+
+        val finalTime = calendar.timeInMillis + delayMillis
+        Log.d("CheckInScheduler", "计算闹钟时间: base=${calendar.time}, delay=${delayMillis}ms, final=${Date(finalTime)}")
+        return finalTime
     }
 }
