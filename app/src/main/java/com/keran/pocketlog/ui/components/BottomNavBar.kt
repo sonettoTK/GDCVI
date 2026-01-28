@@ -51,22 +51,55 @@ fun BottomNavBar(navController: NavController) {
             NavItem(
                 label = "概览",
                 isSelected = currentRoute == "dashboard",
-                onClick = { navController.navigate("dashboard") { launchSingleTop = true } }
+                onClick = { 
+                    navController.navigate("dashboard") {
+                        // 清除返回栈，使每个标签页都是一级界面
+                        popUpTo(navController.graph.startDestinationId) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
             )
             NavItem(
                 label = "录入",
                 isSelected = currentRoute?.startsWith("editor") == true,
-                onClick = { navController.navigate("editor/new") { launchSingleTop = true } }
+                onClick = { 
+                    navController.navigate("editor/new") {
+                        popUpTo(navController.graph.startDestinationId) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
             )
             NavItem(
                 label = "日志",
                 isSelected = currentRoute == "monitor",
-                onClick = { navController.navigate("monitor") { launchSingleTop = true } }
+                onClick = { 
+                    navController.navigate("monitor") {
+                        popUpTo(navController.graph.startDestinationId) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
             )
             NavItem(
                 label = "设置",
                 isSelected = currentRoute == "settings",
-                onClick = { navController.navigate("settings") { launchSingleTop = true } }
+                onClick = { 
+                    navController.navigate("settings") {
+                        popUpTo(navController.graph.startDestinationId) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
             )
         }
     }

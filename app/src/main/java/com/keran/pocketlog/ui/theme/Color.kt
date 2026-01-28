@@ -14,6 +14,8 @@ val SoftRed = Color(0xFFF56565)      // 错误红
 
 val IconBgBlue = Color(0xFFEBF8FF)   // 蓝色图标背景
 val IconBgGreen = Color(0xFFC6F6D5)  // 绿色图标背景
+val IconBgYellow = Color(0xFFFEFCBF) // 黄色图标背景
+val IconBgRed = Color(0xFFFFE5E5)    // 红色图标背景
 
 // Legacy colors (kept for compatibility if needed, but should be replaced)
 val InkBlack = TextPrimary

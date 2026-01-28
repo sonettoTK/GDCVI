@@ -76,12 +76,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             if (currentConfig.autoCheckInEnabled) {
-                scheduler.scheduleDailyCheckIn(currentConfig)
-                addLog("已同步自动签到计划: ${currentConfig.autoCheckInTime}", LogType.INFO)
+                // 检查是否需要重新调度：没有设置过时间，或者设置的时间已过期
+                val currentTime = System.currentTimeMillis()
+                val nextCheckInTime = currentConfig.nextScheduledCheckInTime
+                val needsReschedule = nextCheckInTime <= 0 || nextCheckInTime <= currentTime
+                
+                if (needsReschedule) {
+                    scheduler.scheduleDailyCheckIn(currentConfig)
+                    addLog("已设置自动签到计划: ${currentConfig.autoCheckInTime}", LogType.INFO)
+                } else {
+                    // 只需启动看门狗来监控现有闹钟
+                    scheduler.startWatchdogOnly()
+                    addLog("自动签到计划已存在: ${java.util.Date(nextCheckInTime)}", LogType.INFO)
+                }
             }
-            
-            // 无论是否启用自动签到，都启动看门狗以确保闹钟状态被监控
-            CheckInScheduler(getApplication())
 
             // Check and reset daily stats
             checkAndResetDailyStats()

@@ -100,9 +100,9 @@ class CheckInJobService : JobService() {
                 return
             }
             
-            // 设置在签到时间前2分钟触发，最晚延后10分钟
+            // 设置在签到时间前2分钟触发，最晚延后15分钟（放宽窗口降低CPU占用）
             val delayMillis = (nextCheckInTime - currentTime - 2 * 60 * 1000L).coerceAtLeast(0)
-            val deadlineMillis = delayMillis + 12 * 60 * 1000L // 12分钟窗口
+            val deadlineMillis = delayMillis + 17 * 60 * 1000L // 17分钟窗口
             
             val componentName = ComponentName(context, CheckInJobService::class.java)
             

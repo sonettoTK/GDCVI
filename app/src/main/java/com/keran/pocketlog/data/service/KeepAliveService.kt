@@ -17,10 +17,15 @@ import kotlinx.coroutines.*
 
 /**
  * 主保活服务 - 与 HelperService 形成双服务保活
+ * 优化：降低检查频率，减少CPU占用
  */
 class KeepAliveService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var lastHelperCheckTime = 0L
+    private var lastHelperStartTime = 0L
+    private val CHECK_INTERVAL = 5 * 60 * 1000L // 5分钟检查一次（从30秒延长）
+    private val START_COOLDOWN = 10 * 1000L // 启动冷却时间10秒
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -36,11 +41,11 @@ class KeepAliveService : Service() {
         // 启动辅助服务
         startHelperService()
         
-        // 定期检查并重启辅助服务
+        // 定期检查辅助服务（降低频率）
         serviceScope.launch {
             while (isActive) {
-                delay(30_000) // 每30秒检查一次
-                startHelperService()
+                delay(CHECK_INTERVAL)
+                checkAndStartHelperService()
             }
         }
         
@@ -48,11 +53,38 @@ class KeepAliveService : Service() {
     }
     
     private fun startHelperService() {
+        val currentTime = System.currentTimeMillis()
+        if (currentTime - lastHelperStartTime < START_COOLDOWN) {
+            return // 冷却期内，避免重复启动
+        }
+        
         try {
             HelperService.start(this)
-            Log.d("KeepAliveService", "已启动/检查 HelperService")
+            lastHelperStartTime = currentTime
+            Log.d("KeepAliveService", "已启动 HelperService")
         } catch (e: Exception) {
             Log.e("KeepAliveService", "启动 HelperService 失败", e)
+        }
+    }
+    
+    private fun checkAndStartHelperService() {
+        val currentTime = System.currentTimeMillis()
+        if (currentTime - lastHelperCheckTime < CHECK_INTERVAL) {
+            return // 避免频繁检查
+        }
+        lastHelperCheckTime = currentTime
+        
+        // 检查HelperService是否运行
+        if (!isServiceRunning(HelperService::class.java.name)) {
+            Log.d("KeepAliveService", "检测到HelperService未运行，正在启动...")
+            startHelperService()
+        }
+    }
+    
+    private fun isServiceRunning(serviceClassName: String): Boolean {
+        val manager = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        return manager.getRunningServices(Integer.MAX_VALUE).any { 
+            it.service.className == serviceClassName 
         }
     }
 
@@ -65,8 +97,8 @@ class KeepAliveService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("超级保活模式已开启")
-            .setContentText("正在守护后台自动签到任务...")
+            .setContentTitle("签到守护运行中")
+            .setContentText("双重保障确保自动签到不被中断")
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
@@ -92,11 +124,14 @@ class KeepAliveService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         serviceScope.cancel()
-        // 尝试重新启动自己
-        try {
-            start(this)
-        } catch (e: Exception) {
-            Log.e("KeepAliveService", "自启动失败", e)
+        // 延迟重启，避免立即重启导致的循环
+        serviceScope.launch {
+            delay(5000) // 5秒后重启
+            try {
+                start(this@KeepAliveService)
+            } catch (e: Exception) {
+                Log.e("KeepAliveService", "延迟重启失败", e)
+            }
         }
     }
 

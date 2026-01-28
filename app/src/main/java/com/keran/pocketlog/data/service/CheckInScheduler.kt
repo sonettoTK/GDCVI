@@ -147,14 +147,17 @@ class CheckInScheduler(private val context: Context) {
 
     private fun startWatchdog() {
         Log.d("CheckInScheduler", "启动看门狗服务")
-        
+        startWatchdogOnly()
+    }
+    
+    fun startWatchdogOnly() {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
             .build()
 
-        // 使用更短的检查间隔（10分钟）以提高可靠性
+        // 优化：延长检查间隔到30分钟，降低CPU占用
         val watchdogRequest = PeriodicWorkRequestBuilder<CheckInWatchdogWorker>(
-            10, TimeUnit.MINUTES
+            30, TimeUnit.MINUTES
         )
             .setConstraints(constraints)
             .addTag(WATCHDOG_WORK_NAME)
@@ -165,7 +168,7 @@ class CheckInScheduler(private val context: Context) {
             ExistingPeriodicWorkPolicy.UPDATE,
             watchdogRequest
         )
-        Log.d("CheckInScheduler", "看门狗任务已入队，检查间隔: 10分钟")
+        Log.d("CheckInScheduler", "看门狗任务已入队，检查间隔: 30分钟")
     }
 
     companion object {

@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.first
 import java.util.Calendar
 import java.util.Date
 
+/**
+ * 优化的看门狗Worker - 降低检查频率，减少CPU占用
+ */
 class CheckInWatchdogWorker(
     context: Context,
     workerParams: WorkerParameters
