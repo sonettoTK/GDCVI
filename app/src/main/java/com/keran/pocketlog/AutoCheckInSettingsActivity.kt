@@ -106,7 +106,8 @@ fun AutoCheckInScreen(
                                     isCustomDelayEnabled = tempIsCustomDelayEnabled,
                                     customDelayMinutes = newDelay,
                                     isRandomDelayEnabled = tempIsRandomDelayEnabled,
-                                    autoCheckInEnabled = true
+                                    autoCheckInEnabled = true,
+                                    randomDelayMillis = 0L
                                 )
                             )
                         }

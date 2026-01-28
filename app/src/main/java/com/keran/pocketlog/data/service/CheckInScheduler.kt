@@ -37,10 +37,27 @@ class CheckInScheduler(private val context: Context) {
             timeInMillis = alarmTime
         }
 
-        // 保存下一次签到时间到配置中（用于看门狗检查）
+        // 判断是否需要重新生成随机延迟（跨天的情况）
+        val needsNewRandomDelay = config.isRandomDelayEnabled && 
+                                  config.isCustomDelayEnabled && 
+                                  config.customDelayMinutes > 0 &&
+                                  (alarmTime > config.nextScheduledCheckInTime || config.nextScheduledCheckInTime <= 0)
+
+        // 生成新的随机延迟（如果需要）
+        val newRandomDelay = if (needsNewRandomDelay) {
+            val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L)
+            Random.nextLong(0, maxDelay + 1)
+        } else {
+            config.randomDelayMillis
+        }
+
+        // 保存下一次签到时间和随机延迟到配置中（用于看门狗检查）
         try {
-            configManager.updateConfig(config.copy(nextScheduledCheckInTime = alarmTime))
-            Log.d("CheckInScheduler", "已保存下一次签到时间: ${Date(alarmTime)}")
+            configManager.updateConfig(config.copy(
+                nextScheduledCheckInTime = alarmTime,
+                randomDelayMillis = newRandomDelay
+            ))
+            Log.d("CheckInScheduler", "已保存下一次签到时间: ${Date(alarmTime)}, 随机延迟: ${newRandomDelay}ms")
         } catch (e: Exception) {
             Log.e("CheckInScheduler", "保存下一次签到时间失败", e)
         }
@@ -107,11 +124,14 @@ class CheckInScheduler(private val context: Context) {
         // 取消备用 JobScheduler
         CheckInJobService.cancelBackupJob(context)
         
-        // 清除保存的签到时间
+        // 清除保存的签到时间和随机延迟
         kotlinx.coroutines.runBlocking {
             try {
                 val config = configManager.configFlow.first()
-                configManager.updateConfig(config.copy(nextScheduledCheckInTime = 0L))
+                configManager.updateConfig(config.copy(
+                    nextScheduledCheckInTime = 0L,
+                    randomDelayMillis = 0L
+                ))
             } catch (e: Exception) {
                 Log.e("CheckInScheduler", "清除签到时间失败", e)
             }
@@ -155,20 +175,70 @@ class CheckInScheduler(private val context: Context) {
             .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
             .build()
 
-        // 优化：延长检查间隔到30分钟，降低CPU占用
-        val watchdogRequest = PeriodicWorkRequestBuilder<CheckInWatchdogWorker>(
-            30, TimeUnit.MINUTES
-        )
+        // 使用动态检查间隔：在签到时间前后使用高频检查（5分钟），其他时间低频检查（30分钟）
+        val initialDelay = calculateNextCheckDelay()
+        
+        val watchdogRequest = OneTimeWorkRequestBuilder<CheckInWatchdogWorker>()
+            .setInitialDelay(initialDelay, TimeUnit.MILLISECONDS)
             .setConstraints(constraints)
             .addTag(WATCHDOG_WORK_NAME)
             .build()
 
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        WorkManager.getInstance(context).enqueueUniqueWork(
             WATCHDOG_WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE,
+            ExistingWorkPolicy.REPLACE,
             watchdogRequest
         )
-        Log.d("CheckInScheduler", "看门狗任务已入队，检查间隔: 30分钟")
+        Log.d("CheckInScheduler", "看门狗任务已入队，初始延迟: ${initialDelay / 1000}秒")
+    }
+    
+    /**
+     * 计算下一次看门狗检查的延迟时间
+     * 策略：在签到时间前后10-15分钟窗口内使用5分钟间隔，其他时间使用30分钟间隔
+     */
+    private fun calculateNextCheckDelay(): Long {
+        val nextCheckInTime = try {
+            val config = kotlinx.coroutines.runBlocking {
+                configManager.configFlow.first()
+            }
+            config.nextScheduledCheckInTime
+        } catch (e: Exception) {
+            Log.e("CheckInScheduler", "获取签到时间失败", e)
+            return 30 * 60 * 1000L
+        }
+        
+        val currentTime = System.currentTimeMillis()
+        
+        if (nextCheckInTime <= 0) {
+            // 没有设置签到时间，使用默认30分钟
+            return 30 * 60 * 1000L
+        }
+        
+        val timeUntilCheckIn = nextCheckInTime - currentTime
+        val highFrequencyWindowBefore = 10 * 60 * 1000L // 签到前10分钟
+        val highFrequencyWindowAfter = 5 * 60 * 1000L // 签到后5分钟
+        val shortInterval = 5 * 60 * 1000L // 高频检查间隔5分钟
+        val longInterval = 30 * 60 * 1000L // 低频检查间隔30分钟
+        
+        return when {
+            // 签到前10分钟内：使用5分钟间隔
+            timeUntilCheckIn in 1..highFrequencyWindowBefore -> shortInterval
+            
+            // 签到后5分钟内：使用5分钟间隔
+            timeUntilCheckIn in -highFrequencyWindowAfter..0 -> shortInterval
+            
+            // 签到前10-30分钟：调整到签到前10分钟检查
+            timeUntilCheckIn in (highFrequencyWindowBefore + 1)..(30 * 60 * 1000L) -> timeUntilCheckIn - highFrequencyWindowBefore
+            
+            // 签到前超过30分钟：使用30分钟间隔
+            timeUntilCheckIn > 30 * 60 * 1000L -> longInterval
+            
+            // 签到已过超过5分钟：使用30分钟间隔
+            timeUntilCheckIn < -highFrequencyWindowAfter -> longInterval
+            
+            // 其他情况：默认30分钟
+            else -> longInterval
+        }
     }
 
     companion object {
@@ -181,6 +251,7 @@ class CheckInScheduler(private val context: Context) {
     /**
      * 计算闹钟时间
      * 修复：正确处理跨天情况，确保闹钟设置在正确的时间点
+     * 使用持久化的随机延迟值，确保冷启动后签到时间不变
      */
     private fun calculateAlarmTime(config: AppConfig): Long {
         val parts = config.autoCheckInTime.split(":")
@@ -203,7 +274,13 @@ class CheckInScheduler(private val context: Context) {
         if (config.isCustomDelayEnabled && config.customDelayMinutes > 0) {
             val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L) // 最多2小时
             delayMillis = if (config.isRandomDelayEnabled) {
-                Random.nextLong(0, maxDelay + 1)
+                // 使用持久化的随机延迟值，确保冷启动后签到时间不变
+                if (config.randomDelayMillis > 0) {
+                    config.randomDelayMillis
+                } else {
+                    // 首次设置，生成新的随机延迟
+                    Random.nextLong(0, maxDelay + 1)
+                }
             } else {
                 config.customDelayMinutes * 60 * 1000L
             }
@@ -220,12 +297,13 @@ class CheckInScheduler(private val context: Context) {
         }.timeInMillis
 
         if (targetTimeToday > endOfToday) {
-            // 延迟会导致跨天，设置为明天的目标时间（不加延迟，明天再处理延迟）
+            // 延迟会导致跨天，设置为明天的目标时间
             calendar.add(Calendar.DAY_OF_YEAR, 1)
-            // 明天的延迟重新计算
+            // 跨天时需要重新生成延迟（返回值由调用者决定是否保存）
             if (config.isCustomDelayEnabled && config.customDelayMinutes > 0) {
                 val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L)
                 delayMillis = if (config.isRandomDelayEnabled) {
+                    // 跨天时生成新的随机延迟
                     Random.nextLong(0, maxDelay + 1)
                 } else {
                     config.customDelayMinutes * 60 * 1000L
@@ -238,10 +316,11 @@ class CheckInScheduler(private val context: Context) {
         // 如果目标时间已过（且没有跨天问题），设置为明天
         if (calendar.timeInMillis + delayMillis <= currentTime) {
             calendar.add(Calendar.DAY_OF_YEAR, 1)
-            // 明天的延迟重新计算
+            // 跨天时需要重新生成延迟（返回值由调用者决定是否保存）
             if (config.isCustomDelayEnabled && config.customDelayMinutes > 0) {
                 val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L)
                 delayMillis = if (config.isRandomDelayEnabled) {
+                    // 跨天时生成新的随机延迟
                     Random.nextLong(0, maxDelay + 1)
                 } else {
                     config.customDelayMinutes * 60 * 1000L

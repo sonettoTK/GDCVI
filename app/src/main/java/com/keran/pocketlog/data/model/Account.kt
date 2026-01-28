@@ -47,5 +47,6 @@ data class AppConfig(
     val isRandomDelayEnabled: Boolean = false,
     val isKeepAliveEnabled: Boolean = false,
     val isHideBackgroundCardEnabled: Boolean = false,
-    val nextScheduledCheckInTime: Long = 0L // 下一次定时签到的时间戳，用于看门狗检查
+    val nextScheduledCheckInTime: Long = 0L, // 下一次定时签到的时间戳，用于看门狗检查
+    val randomDelayMillis: Long = 0L // 持久化的随机延迟值（毫秒），确保冷启动后签到时间不变
 )

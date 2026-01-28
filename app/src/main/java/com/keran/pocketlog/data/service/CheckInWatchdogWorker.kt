@@ -27,6 +27,7 @@ class CheckInWatchdogWorker(
         Log.d("WatchdogWorker", "看门狗开始检查...")
         val context = applicationContext
         val configManager = AppConfigManager(context)
+        val scheduler = CheckInScheduler(context)
         
         try {
             val config = configManager.configFlow.first()
@@ -45,7 +46,8 @@ class CheckInWatchdogWorker(
             if (savedNextCheckInTime > 0 && currentTime > savedNextCheckInTime + 5 * 60 * 1000L) {
                 // 给5分钟的缓冲时间
                 Log.w("WatchdogWorker", "检测到签到时间已过但闹钟未触发，重新调度...")
-                CheckInScheduler(context).scheduleDailyCheckIn(config)
+                scheduler.scheduleDailyCheckIn(config)
+                scheduleNextCheck(scheduler)
                 return Result.success()
             }
             
@@ -54,7 +56,8 @@ class CheckInWatchdogWorker(
                 val nextAlarm = alarmManager.nextAlarmClock
                 if (nextAlarm == null || nextAlarm.triggerTime <= currentTime) {
                     Log.w("WatchdogWorker", "AlarmManager中没有有效的闹钟，重新调度...")
-                    CheckInScheduler(context).scheduleDailyCheckIn(config)
+                    scheduler.scheduleDailyCheckIn(config)
+                    scheduleNextCheck(scheduler)
                     return Result.success()
                 }
                 
@@ -63,7 +66,8 @@ class CheckInWatchdogWorker(
                     val timeDiff = kotlin.math.abs(nextAlarm.triggerTime - savedNextCheckInTime)
                     if (timeDiff > 10 * 60 * 1000L) {
                         Log.w("WatchdogWorker", "闹钟时间与保存时间相差过大(${timeDiff / 60000}分钟)，重新调度...")
-                        CheckInScheduler(context).scheduleDailyCheckIn(config)
+                        scheduler.scheduleDailyCheckIn(config)
+                        scheduleNextCheck(scheduler)
                         return Result.success()
                     }
                 }
@@ -74,7 +78,8 @@ class CheckInWatchdogWorker(
                 val alarmExists = checkIfAlarmExists()
                 if (!alarmExists) {
                     Log.w("WatchdogWorker", "检测到闹钟丢失，正在重新调度...")
-                    CheckInScheduler(context).scheduleDailyCheckIn(config)
+                    scheduler.scheduleDailyCheckIn(config)
+                    scheduleNextCheck(scheduler)
                     return Result.success()
                 }
                 
@@ -85,7 +90,8 @@ class CheckInWatchdogWorker(
                     if (timeDiff > 10 * 60 * 1000L && currentTime < savedNextCheckInTime) {
                         // 时间漂移较大，但还没到时间，重新调度
                         Log.w("WatchdogWorker", "检测到时间漂移(${timeDiff / 60000}分钟)，重新调度...")
-                        CheckInScheduler(context).scheduleDailyCheckIn(config)
+                        scheduler.scheduleDailyCheckIn(config)
+                        scheduleNextCheck(scheduler)
                         return Result.success()
                     }
                 }
@@ -96,11 +102,13 @@ class CheckInWatchdogWorker(
             // 检查3：如果保存的时间为0（异常情况），重新调度
             if (savedNextCheckInTime <= 0) {
                 Log.w("WatchdogWorker", "保存的签到时间无效，重新调度...")
-                CheckInScheduler(context).scheduleDailyCheckIn(config)
+                scheduler.scheduleDailyCheckIn(config)
+                scheduleNextCheck(scheduler)
                 return Result.success()
             }
             
             Log.d("WatchdogWorker", "所有检查通过，无需操作")
+            scheduleNextCheck(scheduler)
             return Result.success()
         } catch (e: Exception) {
             Log.e("WatchdogWorker", "看门狗执行时发生错误", e)
@@ -112,6 +120,13 @@ class CheckInWatchdogWorker(
                 Result.failure()
             }
         }
+    }
+    
+    /**
+     * 调度下一次看门狗检查
+     */
+    private fun scheduleNextCheck(scheduler: CheckInScheduler) {
+        scheduler.startWatchdogOnly()
     }
     
     /**
@@ -148,6 +163,7 @@ class CheckInWatchdogWorker(
     
     /**
      * 计算期望的闹钟时间（用于对比检查）
+     * 考虑持久化的随机延迟值
      */
     private fun calculateExpectedAlarmTime(config: com.keran.pocketlog.data.model.AppConfig): Long {
         val parts = config.autoCheckInTime.split(":")
@@ -163,12 +179,23 @@ class CheckInWatchdogWorker(
             set(Calendar.MILLISECOND, 0)
         }
         
+        // 计算延迟
+        var delayMillis = 0L
+        if (config.isCustomDelayEnabled && config.customDelayMinutes > 0) {
+            delayMillis = if (config.isRandomDelayEnabled) {
+                // 使用持久化的随机延迟值
+                config.randomDelayMillis
+            } else {
+                config.customDelayMinutes * 60 * 1000L
+            }
+        }
+        
         // 如果时间已过，设置为明天
-        if (calendar.timeInMillis <= System.currentTimeMillis()) {
+        if (calendar.timeInMillis + delayMillis <= System.currentTimeMillis()) {
             calendar.add(Calendar.DAY_OF_YEAR, 1)
         }
         
-        return calendar.timeInMillis
+        return calendar.timeInMillis + delayMillis
     }
     
     /**
