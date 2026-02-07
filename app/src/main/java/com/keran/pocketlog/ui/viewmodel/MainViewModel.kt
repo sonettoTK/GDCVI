@@ -76,19 +76,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             if (currentConfig.autoCheckInEnabled) {
-                // 检查是否需要重新调度：没有设置过时间，或者设置的时间已过期
-                val currentTime = System.currentTimeMillis()
-                val nextCheckInTime = currentConfig.nextScheduledCheckInTime
-                val needsReschedule = nextCheckInTime <= 0 || nextCheckInTime <= currentTime
-                
-                if (needsReschedule) {
-                    scheduler.scheduleDailyCheckIn(currentConfig)
-                    addLog("已设置自动签到计划: ${currentConfig.autoCheckInTime}", LogType.INFO)
-                } else {
-                    // 只需启动看门狗来监控现有闹钟
-                    scheduler.startWatchdogOnly()
-                    addLog("自动签到计划已存在: ${java.util.Date(nextCheckInTime)}", LogType.INFO)
-                }
+                // 使用 tryRestoreSchedule 避免改变已存在的随机延迟时间
+                scheduler.tryRestoreSchedule(currentConfig)
             }
 
             // Check and reset daily stats

@@ -28,8 +28,9 @@ class CheckInReceiver : BroadcastReceiver() {
                         val configManager = AppConfigManager(context.applicationContext)
                         val config = configManager.configFlow.first()
                         if (config.autoCheckInEnabled) {
-                            CheckInScheduler(context.applicationContext).scheduleDailyCheckIn(config)
-                            Log.d("CheckInReceiver", "Successfully rescheduled daily check-in")
+                            // 使用 tryRestoreSchedule 避免改变已存在的随机延迟时间
+                            CheckInScheduler(context.applicationContext).tryRestoreSchedule(config)
+                            Log.d("CheckInReceiver", "Successfully restored daily check-in")
                         }
                     } catch (e: Exception) {
                         Log.e("CheckInReceiver", "Failed to reschedule check-in", e)

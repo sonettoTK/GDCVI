@@ -81,14 +81,13 @@ fun MonitorScreen(uiState: MainUiState) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .shadow(4.dp, RoundedCornerShape(20.dp), spotColor = Color(0x05000000))
                 .background(PureWhite, RoundedCornerShape(20.dp))
                 .clip(RoundedCornerShape(20.dp))
-                .padding(16.dp)
         ) {
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(bottom = 20.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (uiState.logs.isEmpty()) {
@@ -187,70 +186,58 @@ fun LogItem(log: LogEntry) {
         )
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = bgColor.copy(alpha = 0.3f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(bgColor.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        verticalAlignment = Alignment.Top
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.Top
+                .size(32.dp)
+                .background(bgColor, CircleShape),
+            contentAlignment = Alignment.Center
         ) {
-            // Icon
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .background(bgColor, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconColor,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        
+        Spacer(modifier = Modifier.width(12.dp))
+        
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(
+                text = log.formattedTime,
+                style = MaterialTheme.typography.labelSmall,
+                color = TextSecondary.copy(alpha = 0.8f),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp
+            )
             
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             
-            // Content
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                // Time
-                Text(
-                    text = log.formattedTime,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary.copy(alpha = 0.8f),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp
-                )
-                
-                Spacer(modifier = Modifier.height(4.dp))
-                
-                // Message
-                Text(
-                    text = log.message,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        lineHeight = 20.sp
-                    ),
-                    color = when (log.type) {
-                        LogType.ERROR -> SoftRed
-                        LogType.WARNING -> Color(0xFF856404)
-                        LogType.SUCCESS -> Color(0xFF155724)
-                        LogType.INFO -> TextPrimary
-                    },
-                    fontWeight = when (log.type) {
-                        LogType.ERROR, LogType.SUCCESS -> FontWeight.Medium
-                        else -> FontWeight.Normal
-                    }
-                )
-            }
+            Text(
+                text = log.message,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    lineHeight = 20.sp
+                ),
+                color = when (log.type) {
+                    LogType.ERROR -> SoftRed
+                    LogType.WARNING -> Color(0xFF856404)
+                    LogType.SUCCESS -> Color(0xFF155724)
+                    LogType.INFO -> TextPrimary
+                },
+                fontWeight = when (log.type) {
+                    LogType.ERROR, LogType.SUCCESS -> FontWeight.Medium
+                    else -> FontWeight.Normal
+                }
+            )
         }
     }
 }

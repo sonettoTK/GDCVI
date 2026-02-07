@@ -223,7 +223,7 @@ class CheckInService {
                 // Fetch stats
                 logger.log("🔍 正在获取最新打卡信息...")
                 var checkInCount = "未知"
-                var lastCheckInTime = SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.getDefault()).format(Date())
+                var lastCheckInTime = "未知"
 
                 try {
                     val xsxxUrl = "https://jw.gdcvi.edu.cn/sx/StuXx/XsXx/${account.username}"
@@ -246,15 +246,36 @@ class CheckInService {
                     val xsxxHtml = xsxxResponse.body?.string() ?: ""
                     xsxxResponse.close()
 
-                    val countRegex = "打卡签到：(\\d+)\\s*次".toRegex()
-                    countRegex.find(Jsoup.parse(xsxxHtml).text())?.let {
+                    val doc = Jsoup.parse(xsxxHtml)
+                    val fullText = doc.text()
+
+                    // 1. 提取打卡次数 - 使用更宽松的正则
+                    val countRegex = "打卡签到\\s*[：:]\\s*(\\d+)\\s*次".toRegex()
+                    countRegex.find(fullText)?.let {
                         checkInCount = it.groupValues[1]
                     }
 
-                    // Try to find the exact line first
-                    val timeRegex = "打卡时间：.*?(\\d{4}/\\d{2}/\\d{2} \\d{2}:\\d{2}:\\d{2})".toRegex()
-                    timeRegex.find(xsxxHtml)?.let {
-                        lastCheckInTime = it.groupValues[1]
+                    // 2. 提取最近一次打卡时间
+                    // 优化：直接匹配日期时间格式，不再依赖前缀文本（因为前缀可能包含不确定的空格或换行）
+                    // 格式适配：yyyy/M/d H:m:s (允许单数位)
+                    val dateRegex = "20\\d{2}/\\d{1,2}/\\d{1,2}\\s+\\d{1,2}:\\d{2}:\\d{2}".toRegex()
+                    
+                    // 先尝试在"打卡时间"附近查找，如果找不到则在全文查找
+                    val timePrefixRegex = "打卡时间\\s*[：:]\\s*.*?(20\\d{2}/\\d{1,2}/\\d{1,2}\\s+\\d{1,2}:\\d{2}:\\d{2})".toRegex()
+                    val prefixMatch = timePrefixRegex.find(fullText)
+                    
+                    if (prefixMatch != null) {
+                        lastCheckInTime = prefixMatch.groupValues[1]
+                    } else {
+                        // 全文搜索日期格式
+                        val dateMatch = dateRegex.find(fullText)
+                        if (dateMatch != null) {
+                            lastCheckInTime = dateMatch.value
+                        } else {
+                            // 记录解析失败的文本片段以便调试（仅记录相关部分）
+                            val debugText = if (fullText.length > 200) fullText.takeLast(200) else fullText
+                            logger.log("⚠️ 未能解析到时间，相关文本片段: $debugText", LogType.WARNING)
+                        }
                     }
                     
                     logger.log("📊 打卡次数：$checkInCount 次")
@@ -262,6 +283,11 @@ class CheckInService {
                     
                 } catch (e: Exception) {
                     logger.log("⚠️ 获取统计信息失败: ${e.message}", LogType.WARNING)
+                }
+
+                // 如果解析失败，但确实是刚刚签到成功（非重复打卡），则使用当前时间兜底
+                if (lastCheckInTime == "未知" && signResponseText.contains("签到成功")) {
+                    lastCheckInTime = SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.getDefault()).format(Date())
                 }
 
                 return CheckInResult(true, checkInCount, lastCheckInTime)

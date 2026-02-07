@@ -542,7 +542,7 @@ fun AccountItem(account: Account, onClick: () -> Unit, onLongClick: () -> Unit) 
                     color = TextSecondary
                 )
                 Text(
-                    text = "打卡: ${account.checkInCount}次 | 活跃: ${account.lastCheckInTime}",
+                    text = "打卡: ${account.checkInCount}次 | 最近: ${account.lastCheckInTime}",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary.copy(alpha = 0.7f)
                 )

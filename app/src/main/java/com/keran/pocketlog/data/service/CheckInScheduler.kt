@@ -25,23 +25,49 @@ class CheckInScheduler(private val context: Context) {
     private val configManager = AppConfigManager(context)
 
     @SuppressLint("ScheduleExactAlarm")
-    suspend fun scheduleDailyCheckIn(config: AppConfig) {
-        Log.d("CheckInScheduler", "开始调度每日签到，配置: enabled=${config.autoCheckInEnabled}, time=${config.autoCheckInTime}")
+    suspend fun scheduleDailyCheckIn(config: AppConfig, forceNextDay: Boolean = false) {
+        Log.d("CheckInScheduler", "开始调度每日签到，配置: enabled=${config.autoCheckInEnabled}, time=${config.autoCheckInTime}, forceNextDay=$forceNextDay")
 
         // Ensure watchdog is running
         startWatchdog()
 
         // 使用改进的时间计算方法
-        val alarmTime = calculateAlarmTime(config)
-        val calendar = Calendar.getInstance().apply {
-            timeInMillis = alarmTime
+        val alarmTime = calculateAlarmTime(config, forceNextDay)
+        
+        // 核心修复：如果重新计算的时间与已保存的下一次执行时间非常接近（说明是恢复调度），
+        // 且不需要更新随机延迟，则复用已保存的时间，避免因重新计算导致时间变化。
+        // 这里的"接近"判定为同一天（24小时内）
+        val currentTime = System.currentTimeMillis()
+        val savedTime = config.nextScheduledCheckInTime
+        
+        // 判断是否是恢复调度：
+        // 1. 不是强制调度明天
+        // 2. 已保存的时间是未来的有效时间
+        // 3. 重新计算的时间和已保存的时间在同一天（避免跨天逻辑冲突）
+        // 4. 随机延迟已启用（否则时间本来就是固定的）
+        val isRestoring = !forceNextDay &&
+                          savedTime > currentTime && 
+                          config.isRandomDelayEnabled &&
+                          Math.abs(alarmTime - savedTime) < 24 * 60 * 60 * 1000L
+                          
+        val finalAlarmTime = if (isRestoring) {
+            Log.d("CheckInScheduler", "检测到有效的未来计划，复用现有时间: ${Date(savedTime)}")
+            savedTime
+        } else {
+            alarmTime
         }
 
-        // 判断是否需要重新生成随机延迟（跨天的情况）
-        val needsNewRandomDelay = config.isRandomDelayEnabled && 
+        val calendar = Calendar.getInstance().apply {
+            timeInMillis = finalAlarmTime
+        }
+
+        // 判断是否需要重新生成随机延迟（跨天的情况，且不是恢复调度）
+        // 如果是恢复调度，我们不想改变任何东西
+        val needsNewRandomDelay = !isRestoring && 
+                                  config.isRandomDelayEnabled && 
                                   config.isCustomDelayEnabled && 
                                   config.customDelayMinutes > 0 &&
-                                  (alarmTime > config.nextScheduledCheckInTime || config.nextScheduledCheckInTime <= 0)
+                                  (finalAlarmTime > config.nextScheduledCheckInTime || config.nextScheduledCheckInTime <= 0)
 
         // 生成新的随机延迟（如果需要）
         val newRandomDelay = if (needsNewRandomDelay) {
@@ -51,15 +77,19 @@ class CheckInScheduler(private val context: Context) {
             config.randomDelayMillis
         }
 
-        // 保存下一次签到时间和随机延迟到配置中（用于看门狗检查）
-        try {
-            configManager.updateConfig(config.copy(
-                nextScheduledCheckInTime = alarmTime,
-                randomDelayMillis = newRandomDelay
-            ))
-            Log.d("CheckInScheduler", "已保存下一次签到时间: ${Date(alarmTime)}, 随机延迟: ${newRandomDelay}ms")
-        } catch (e: Exception) {
-            Log.e("CheckInScheduler", "保存下一次签到时间失败", e)
+        // 只有当时间改变或需要更新随机延迟时才更新配置
+        if (finalAlarmTime != config.nextScheduledCheckInTime || newRandomDelay != config.randomDelayMillis) {
+            try {
+                configManager.updateConfig(config.copy(
+                    nextScheduledCheckInTime = finalAlarmTime,
+                    randomDelayMillis = newRandomDelay
+                ))
+                Log.d("CheckInScheduler", "已更新下一次签到时间: ${Date(finalAlarmTime)}, 随机延迟: ${newRandomDelay}ms")
+            } catch (e: Exception) {
+                Log.e("CheckInScheduler", "保存下一次签到时间失败", e)
+            }
+        } else {
+             Log.d("CheckInScheduler", "配置未变更，跳过数据库更新")
         }
 
         cancelCheckInAlarmOnly()
@@ -81,36 +111,35 @@ class CheckInScheduler(private val context: Context) {
         )
 
         try {
-            if (isExactAllowed) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    calendar.timeInMillis,
-                    operation
-                )
-                Log.d("CheckInScheduler", "Scheduled via setExactAndAllowWhileIdle for: ${calendar.time}")
-            } else {
-                alarmManager.setAlarmClock(
-                    AlarmClockInfo(calendar.timeInMillis, showIntent),
-                    operation
-                )
-                Log.d("CheckInScheduler", "Scheduled via setAlarmClock for: ${calendar.time}")
-            }
-        } catch (e: SecurityException) {
-            try {
-                alarmManager.setAlarmClock(
-                    AlarmClockInfo(calendar.timeInMillis, showIntent),
-                    operation
-                )
-                Log.w("CheckInScheduler", "SecurityException; fallback to setAlarmClock")
-            } catch (inner: Exception) {
-                Log.e("CheckInScheduler", "Alarm scheduling failed", inner)
-            }
+            // 始终优先使用 setAlarmClock，因为它在 Doze 模式下具有最强的唤醒能力
+            // 特别是对于跨天长时间等待的情况，这是最可靠的方式
+            alarmManager.setAlarmClock(
+                AlarmClockInfo(calendar.timeInMillis, showIntent),
+                operation
+            )
+            Log.d("CheckInScheduler", "Scheduled via setAlarmClock for: ${calendar.time}")
         } catch (e: Exception) {
             Log.e("CheckInScheduler", "Alarm scheduling failed", e)
         }
         
         // 调度备用 JobScheduler
-        CheckInJobService.scheduleBackupJob(context, config.copy(nextScheduledCheckInTime = alarmTime))
+        CheckInJobService.scheduleBackupJob(context, config.copy(nextScheduledCheckInTime = finalAlarmTime))
+    }
+    
+    /**
+     * 尝试恢复已有的调度，如果不存在或已过期则重新调度
+     * 用于开机启动或应用冷启动时，避免改变已确定的随机延迟时间
+     */
+    suspend fun tryRestoreSchedule(config: AppConfig) {
+        val currentTime = System.currentTimeMillis()
+        if (config.nextScheduledCheckInTime > currentTime) {
+            Log.d("CheckInScheduler", "尝试恢复已有调度: ${Date(config.nextScheduledCheckInTime)}")
+            // 调用 scheduleDailyCheckIn，内部逻辑会识别并复用这个时间
+            scheduleDailyCheckIn(config)
+        } else {
+            Log.d("CheckInScheduler", "已有调度已过期或不存在，重新调度")
+            scheduleDailyCheckIn(config)
+        }
     }
 
     fun cancelCheckIn() {
@@ -253,7 +282,7 @@ class CheckInScheduler(private val context: Context) {
      * 修复：正确处理跨天情况，确保闹钟设置在正确的时间点
      * 使用持久化的随机延迟值，确保冷启动后签到时间不变
      */
-    private fun calculateAlarmTime(config: AppConfig): Long {
+    private fun calculateAlarmTime(config: AppConfig, forceNextDay: Boolean = false): Long {
         val parts = config.autoCheckInTime.split(":")
         if (parts.size != 2) return System.currentTimeMillis() + 24 * 60 * 60 * 1000L
         
@@ -269,16 +298,23 @@ class CheckInScheduler(private val context: Context) {
         calendar.set(Calendar.SECOND, 0)
         calendar.set(Calendar.MILLISECOND, 0)
 
+        // 如果强制调度明天，先加一天
+        if (forceNextDay) {
+            calendar.add(Calendar.DAY_OF_YEAR, 1)
+        }
+
         // 计算延迟
         var delayMillis = 0L
         if (config.isCustomDelayEnabled && config.customDelayMinutes > 0) {
             val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L) // 最多2小时
             delayMillis = if (config.isRandomDelayEnabled) {
-                // 使用持久化的随机延迟值，确保冷启动后签到时间不变
-                if (config.randomDelayMillis > 0) {
+                // 如果是强制调度明天，或者之前没有保存过延迟，或者保存的延迟是0，则生成新的
+                // 否则尝试复用（但在 forceNextDay 情况下通常应该生成新的，除非你想每天都一样？）
+                // 为了随机性，forceNextDay 时应该生成新的
+                if (!forceNextDay && config.randomDelayMillis > 0) {
                     config.randomDelayMillis
                 } else {
-                    // 首次设置，生成新的随机延迟
+                    // 生成新的随机延迟
                     Random.nextLong(0, maxDelay + 1)
                 }
             } else {
@@ -286,52 +322,56 @@ class CheckInScheduler(private val context: Context) {
             }
         }
 
-        // 检查加上延迟后是否会跨天
+        // 检查加上延迟后是否会跨天 (仅针对非 forceNextDay 的情况，forceNextDay 已经跨天了)
         val targetTimeToday = calendar.timeInMillis + delayMillis
-        val endOfToday = Calendar.getInstance().apply {
-            timeInMillis = currentTime
-            set(Calendar.HOUR_OF_DAY, 23)
-            set(Calendar.MINUTE, 59)
-            set(Calendar.SECOND, 59)
-            set(Calendar.MILLISECOND, 999)
-        }.timeInMillis
+        
+        if (!forceNextDay) {
+             val endOfToday = Calendar.getInstance().apply {
+                timeInMillis = currentTime
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }.timeInMillis
 
-        if (targetTimeToday > endOfToday) {
-            // 延迟会导致跨天，设置为明天的目标时间
-            calendar.add(Calendar.DAY_OF_YEAR, 1)
-            // 跨天时需要重新生成延迟（返回值由调用者决定是否保存）
-            if (config.isCustomDelayEnabled && config.customDelayMinutes > 0) {
-                val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L)
-                delayMillis = if (config.isRandomDelayEnabled) {
-                    // 跨天时生成新的随机延迟
-                    Random.nextLong(0, maxDelay + 1)
+            if (targetTimeToday > endOfToday) {
+                // 延迟会导致跨天，设置为明天的目标时间
+                calendar.add(Calendar.DAY_OF_YEAR, 1)
+                // 跨天时需要重新生成延迟
+                if (config.isCustomDelayEnabled && config.customDelayMinutes > 0) {
+                    val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L)
+                    delayMillis = if (config.isRandomDelayEnabled) {
+                        Random.nextLong(0, maxDelay + 1)
+                    } else {
+                        config.customDelayMinutes * 60 * 1000L
+                    }
                 } else {
-                    config.customDelayMinutes * 60 * 1000L
+                    delayMillis = 0L
                 }
-            } else {
-                delayMillis = 0L
             }
-        }
-
-        // 如果目标时间已过（且没有跨天问题），设置为明天
-        if (calendar.timeInMillis + delayMillis <= currentTime) {
-            calendar.add(Calendar.DAY_OF_YEAR, 1)
-            // 跨天时需要重新生成延迟（返回值由调用者决定是否保存）
-            if (config.isCustomDelayEnabled && config.customDelayMinutes > 0) {
-                val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L)
-                delayMillis = if (config.isRandomDelayEnabled) {
-                    // 跨天时生成新的随机延迟
-                    Random.nextLong(0, maxDelay + 1)
-                } else {
-                    config.customDelayMinutes * 60 * 1000L
+            
+            // 如果目标时间已过
+            // 只有当过期时间超过 1 小时，才推迟到明天
+            if (calendar.timeInMillis + delayMillis <= currentTime) {
+                if (calendar.timeInMillis + delayMillis <= currentTime - 60 * 60 * 1000L) {
+                    calendar.add(Calendar.DAY_OF_YEAR, 1)
+                    // 跨天时需要重新生成延迟
+                     if (config.isCustomDelayEnabled && config.customDelayMinutes > 0) {
+                        val maxDelay = (config.customDelayMinutes * 60 * 1000L).coerceAtMost(2 * 60 * 60 * 1000L)
+                        delayMillis = if (config.isRandomDelayEnabled) {
+                            Random.nextLong(0, maxDelay + 1)
+                        } else {
+                            config.customDelayMinutes * 60 * 1000L
+                        }
+                    } else {
+                        delayMillis = 0L
+                    }
                 }
-            } else {
-                delayMillis = 0L
             }
         }
 
         val finalTime = calendar.timeInMillis + delayMillis
-        Log.d("CheckInScheduler", "计算闹钟时间: base=${calendar.time}, delay=${delayMillis}ms, final=${Date(finalTime)}")
+        Log.d("CheckInScheduler", "计算闹钟时间: forceNextDay=$forceNextDay, base=${calendar.time}, delay=${delayMillis}ms, final=${Date(finalTime)}")
         return finalTime
     }
 }

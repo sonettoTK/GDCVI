@@ -37,6 +37,9 @@ class AutoCheckInService : Service() {
     private lateinit var accountDao: AccountDao
     private lateinit var configManager: AppConfigManager
     private val checkInService = CheckInService()
+    
+    // WakeLock to keep CPU running during check-in
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -44,11 +47,24 @@ class AutoCheckInService : Service() {
         accountDao = db.accountDao()
         configManager = AppConfigManager(applicationContext)
         ensureNotificationChannel(applicationContext)
+        
+        // Initialize WakeLock
+        val powerManager = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        wakeLock = powerManager.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "PocketLog:AutoCheckInWakeLock")
+        wakeLock?.setReferenceCounted(false)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         val isRetry = action == ACTION_CHECK_IN_RETRY
+        
+        // Acquire WakeLock
+        try {
+            wakeLock?.acquire(10 * 60 * 1000L /* 10 minutes timeout */)
+            Log.d(TAG, "WakeLock acquired")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to acquire WakeLock", e)
+        }
         
         startForeground(NOTIFICATION_ID, createNotification(if (isRetry) "正在重试失败的签到..." else "正在准备自动签到..."))
 
@@ -62,7 +78,24 @@ class AutoCheckInService : Service() {
                 // Reschedule for next day
                 val config = configManager.configFlow.first()
                 if (config.autoCheckInEnabled) {
-                    CheckInScheduler(applicationContext).scheduleDailyCheckIn(config)
+                    if (!isRetry) {
+                        Log.d(TAG, "正常签到流程结束，强制调度明天的任务")
+                        CheckInScheduler(applicationContext).scheduleDailyCheckIn(config, forceNextDay = true)
+                    } else {
+                        // 重试模式下，检查是否所有账号都已成功
+                        // 如果都成功了，也强制推迟到明天
+                        val latestConfig = configManager.configFlow.first()
+                        val allAccounts = accountDao.getAllAccounts().first()
+                        val allDone = latestConfig.todaySuccessCount >= allAccounts.size && allAccounts.isNotEmpty()
+                        
+                        if (allDone) {
+                            Log.d(TAG, "重试完成且所有账号已签到，强制调度明天的任务")
+                            CheckInScheduler(applicationContext).scheduleDailyCheckIn(config, forceNextDay = true)
+                        } else {
+                            Log.d(TAG, "重试完成但仍有失败/未执行，保持当前调度策略")
+                            CheckInScheduler(applicationContext).scheduleDailyCheckIn(config, forceNextDay = false)
+                        }
+                    }
                 }
                 
                 // 调度5分钟后的重试检查
@@ -72,15 +105,37 @@ class AutoCheckInService : Service() {
                 
                 stopForeground(true)
                 stopSelf()
+                
+                // Release WakeLock
+                try {
+                    if (wakeLock?.isHeld == true) {
+                        wakeLock?.release()
+                        Log.d(TAG, "WakeLock released")
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to release WakeLock", e)
+                }
             }
         }
 
-        return START_STICKY
+        return START_REDELIVER_INTENT
     }
 
     private suspend fun performCheckIn(isRetry: Boolean) {
         val accounts = accountDao.getAllAccounts().first()
         val config = configManager.configFlow.first()
+        
+        // 防御性检查：如果今天已经全部成功签到，且不是手动重试，则跳过
+        if (!isRetry) {
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+            if (config.lastResetDate == today && config.todaySuccessCount >= accounts.size && accounts.isNotEmpty()) {
+                Log.w(TAG, "今日任务已全部完成 (${config.todaySuccessCount}/${accounts.size})，跳过执行")
+                updateNotification("今日已全部签到完成", true)
+                // 确保下一次调度是明天
+                CheckInScheduler(applicationContext).scheduleDailyCheckIn(config, forceNextDay = true)
+                return
+            }
+        }
         
         if (accounts.isEmpty()) {
             updateNotification("没有可执行的账号")

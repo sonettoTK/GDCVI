@@ -42,61 +42,56 @@ class CheckInWatchdogWorker(
             
             Log.d("WatchdogWorker", "当前时间: ${Date(currentTime)}, 保存的签到时间: ${if (savedNextCheckInTime > 0) Date(savedNextCheckInTime) else "未设置"}")
             
-            // 检查1：如果保存的签到时间已过，说明闹钟没有触发，需要重新调度
-            if (savedNextCheckInTime > 0 && currentTime > savedNextCheckInTime + 5 * 60 * 1000L) {
-                // 给5分钟的缓冲时间
-                Log.w("WatchdogWorker", "检测到签到时间已过但闹钟未触发，重新调度...")
+            // 检查1：如果保存的签到时间已过，说明闹钟没有触发，立即补签
+            if (savedNextCheckInTime > 0 && currentTime > savedNextCheckInTime) {
+                // 如果超过了5分钟，记录警告
+                if (currentTime > savedNextCheckInTime + 5 * 60 * 1000L) {
+                    Log.w("WatchdogWorker", "检测到签到时间已过(${Date(savedNextCheckInTime)})但未执行，立即启动补签...")
+                } else {
+                    Log.d("WatchdogWorker", "签到时间刚过，确保服务启动...")
+                }
+                
+                // 直接启动服务进行补签
+                val intent = Intent(context, AutoCheckInService::class.java).apply {
+                    action = "com.keran.pocketlog.ACTION_CHECK_IN"
+                }
+                
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        context.startForegroundService(intent)
+                    } else {
+                        context.startService(intent)
+                    }
+                    Log.d("WatchdogWorker", "补签服务已启动")
+                } catch (e: Exception) {
+                    Log.e("WatchdogWorker", "启动补签服务失败", e)
+                }
+                
+                // 同时也调度下一次检查，确保服务执行期间看门狗存活
+                scheduleNextCheck(scheduler)
+                return Result.success()
+            }
+            
+            // 检查2：检查AlarmManager中是否真的设置了闹钟（统一使用PendingIntent检查）
+            val alarmExists = checkIfAlarmExists()
+            if (!alarmExists) {
+                Log.w("WatchdogWorker", "检测到闹钟丢失，正在重新调度...")
                 scheduler.scheduleDailyCheckIn(config)
                 scheduleNextCheck(scheduler)
                 return Result.success()
             }
             
-            // 检查2：检查AlarmManager中是否真的设置了闹钟（Android S+）
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val nextAlarm = alarmManager.nextAlarmClock
-                if (nextAlarm == null || nextAlarm.triggerTime <= currentTime) {
-                    Log.w("WatchdogWorker", "AlarmManager中没有有效的闹钟，重新调度...")
-                    scheduler.scheduleDailyCheckIn(config)
-                    scheduleNextCheck(scheduler)
-                    return Result.success()
-                }
+            // 检查保存的时间是否合理
+            if (savedNextCheckInTime > 0) {
+                val expectedTime = calculateExpectedAlarmTime(config)
+                // 允许1分钟的计算误差
+                val timeDiff = kotlin.math.abs(savedNextCheckInTime - expectedTime)
+                // 只有当时间差异非常大（超过1小时）且还没到时间时，才认为是异常
+                // 注意：如果 expectedTime 是明天，而 savedNextCheckInTime 是今天（未过），这可能是合法的（比如还没跨天）
+                // 所以这里的检查要小心。
                 
-                // 检查闹钟时间是否与保存的时间相差太大（超过10分钟）
-                if (savedNextCheckInTime > 0) {
-                    val timeDiff = kotlin.math.abs(nextAlarm.triggerTime - savedNextCheckInTime)
-                    if (timeDiff > 10 * 60 * 1000L) {
-                        Log.w("WatchdogWorker", "闹钟时间与保存时间相差过大(${timeDiff / 60000}分钟)，重新调度...")
-                        scheduler.scheduleDailyCheckIn(config)
-                        scheduleNextCheck(scheduler)
-                        return Result.success()
-                    }
-                }
-                
-                Log.d("WatchdogWorker", "闹钟检查正常，下次触发: ${Date(nextAlarm.triggerTime)}")
-            } else {
-                // Android S以下版本，使用PendingIntent检查
-                val alarmExists = checkIfAlarmExists()
-                if (!alarmExists) {
-                    Log.w("WatchdogWorker", "检测到闹钟丢失，正在重新调度...")
-                    scheduler.scheduleDailyCheckIn(config)
-                    scheduleNextCheck(scheduler)
-                    return Result.success()
-                }
-                
-                // 检查保存的时间是否合理
-                if (savedNextCheckInTime > 0) {
-                    val expectedTime = calculateExpectedAlarmTime(config)
-                    val timeDiff = kotlin.math.abs(savedNextCheckInTime - expectedTime)
-                    if (timeDiff > 10 * 60 * 1000L && currentTime < savedNextCheckInTime) {
-                        // 时间漂移较大，但还没到时间，重新调度
-                        Log.w("WatchdogWorker", "检测到时间漂移(${timeDiff / 60000}分钟)，重新调度...")
-                        scheduler.scheduleDailyCheckIn(config)
-                        scheduleNextCheck(scheduler)
-                        return Result.success()
-                    }
-                }
-                
-                Log.d("WatchdogWorker", "闹钟检查正常")
+                // 简单起见，只要闹钟存在且时间还没到，我们就不管它。
+                // 除非 savedNextCheckInTime 已经是过去式（上面已经处理了）
             }
             
             // 检查3：如果保存的时间为0（异常情况），重新调度
