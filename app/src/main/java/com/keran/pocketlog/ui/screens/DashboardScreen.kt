@@ -454,10 +454,9 @@ fun AutoCheckInSection(
         // 显示下次打卡时间
         if (config.autoCheckInEnabled && config.nextScheduledCheckInTime > 0) {
             Spacer(modifier = Modifier.height(12.dp))
-            val nextTimeText = remember(config.nextScheduledCheckInTime) {
-                val sdf = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
-                "下次打卡: ${sdf.format(java.util.Date(config.nextScheduledCheckInTime))}"
-            }
+            val nextTimeMillis = config.nextScheduledCheckInTime
+            val nowMillis = System.currentTimeMillis()
+            val nextTimeText = formatNextCheckInText(nextTimeMillis = nextTimeMillis, nowMillis = nowMillis)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -482,6 +481,44 @@ fun AutoCheckInSection(
                     )
                 }
             }
+        }
+    }
+}
+
+internal fun formatNextCheckInText(
+    nextTimeMillis: Long,
+    nowMillis: Long,
+    locale: java.util.Locale = java.util.Locale.getDefault()
+): String {
+    val nextDate = java.util.Date(nextTimeMillis)
+
+    val nowCal = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val nextCal = java.util.Calendar.getInstance().apply { timeInMillis = nextTimeMillis }
+    val tomorrowCal = (nowCal.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_YEAR, 1) }
+
+    val nowDayKey = nowCal.get(java.util.Calendar.YEAR) * 1000 + nowCal.get(java.util.Calendar.DAY_OF_YEAR)
+    val nextDayKey = nextCal.get(java.util.Calendar.YEAR) * 1000 + nextCal.get(java.util.Calendar.DAY_OF_YEAR)
+    val tomorrowDayKey = tomorrowCal.get(java.util.Calendar.YEAR) * 1000 + tomorrowCal.get(java.util.Calendar.DAY_OF_YEAR)
+
+    return when {
+        nextTimeMillis <= nowMillis -> {
+            val sdf = java.text.SimpleDateFormat("MM-dd HH:mm", locale)
+            "打卡时间已过（将补签）: ${sdf.format(nextDate)}"
+        }
+
+        nextDayKey == nowDayKey -> {
+            val sdf = java.text.SimpleDateFormat("HH:mm", locale)
+            "下次打卡: 今天 ${sdf.format(nextDate)}"
+        }
+
+        nextDayKey == tomorrowDayKey -> {
+            val sdf = java.text.SimpleDateFormat("HH:mm", locale)
+            "下次打卡: 明天 ${sdf.format(nextDate)}"
+        }
+
+        else -> {
+            val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", locale)
+            "下次打卡: ${sdf.format(nextDate)}"
         }
     }
 }

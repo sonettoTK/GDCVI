@@ -69,7 +69,33 @@ class AutoCheckInService : Service() {
         startForeground(NOTIFICATION_ID, createNotification(if (isRetry) "正在重试失败的签到..." else "正在准备自动签到..."))
 
         serviceScope.launch {
+            var didExecute = false
             try {
+                val config = configManager.configFlow.first()
+                if (!isRetry) {
+                    if (!config.autoCheckInEnabled) {
+                        updateNotification("自动签到已关闭", true)
+                        return@launch
+                    }
+
+                    val nextTimeMillis = config.nextScheduledCheckInTime
+                    if (nextTimeMillis <= 0L) {
+                        CheckInScheduler(applicationContext).scheduleDailyCheckIn(config)
+                        updateNotification("已恢复自动签到调度", true)
+                        return@launch
+                    }
+
+                    val nowMillis = System.currentTimeMillis()
+                    val earlyWindowMillis = 2 * 60 * 1000L
+                    if (nowMillis < nextTimeMillis - earlyWindowMillis) {
+                        val sdf = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+                        updateNotification("未到签到时间: ${sdf.format(Date(nextTimeMillis))}", true)
+                        CheckInScheduler(applicationContext).tryRestoreSchedule(config)
+                        return@launch
+                    }
+                }
+
+                didExecute = true
                 performCheckIn(isRetry)
             } catch (e: Exception) {
                 Log.e(TAG, "Error performing auto check-in", e)
@@ -78,7 +104,9 @@ class AutoCheckInService : Service() {
                 // Reschedule for next day
                 val config = configManager.configFlow.first()
                 if (config.autoCheckInEnabled) {
-                    if (!isRetry) {
+                    if (!didExecute) {
+                        CheckInScheduler(applicationContext).tryRestoreSchedule(config)
+                    } else if (!isRetry) {
                         Log.d(TAG, "正常签到流程结束，强制调度明天的任务")
                         CheckInScheduler(applicationContext).scheduleDailyCheckIn(config, forceNextDay = true)
                     } else {
@@ -99,11 +127,11 @@ class AutoCheckInService : Service() {
                 }
                 
                 // 调度5分钟后的重试检查
-                if (!isRetry) {
+                if (didExecute && !isRetry) {
                     scheduleRetryCheck()
                 }
                 
-                stopForeground(true)
+                stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 
                 // Release WakeLock
