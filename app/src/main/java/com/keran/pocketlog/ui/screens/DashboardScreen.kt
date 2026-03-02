@@ -1,6 +1,7 @@
 package com.keran.pocketlog.ui.screens
 
 import android.Manifest
+import android.app.Activity
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -83,6 +85,11 @@ fun DashboardScreen(
 ) {
     val context = LocalContext.current
     var showDeleteDialog by remember { mutableStateOf<String?>(null) }
+
+    // 在概览页面拦截返回键，退出应用
+    BackHandler {
+        (context as? Activity)?.finish()
+    }
 
     // Permission request logic
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -288,11 +295,6 @@ fun HeaderSection() {
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
-            )
-            Text(
-                text = "欢迎回来，美好的一天！",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary
             )
         }
         // Avatar Placeholder

@@ -28,12 +28,6 @@ fun MainScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
-    // 拦截返回键，直接退出应用而不是返回上一个标签页
-    BackHandler {
-        // 直接退出应用
-        (context as? android.app.Activity)?.finish()
-    }
-
     Scaffold(
         bottomBar = { BottomNavBar(navController) },
         containerColor = MaterialTheme.colorScheme.background
@@ -56,11 +50,14 @@ fun MainScreen(
                             navController.navigate("monitor")
                         },
                         onEditAccount = { accountId ->
-                            // Navigate to editor with ID (simulated for now)
-                            navController.navigate("editor/$accountId")
+                            navController.navigate("editor/$accountId") {
+                                popUpTo("dashboard")
+                            }
                         },
                         onAddAccount = {
-                            navController.navigate("editor/new")
+                            navController.navigate("editor/new") {
+                                popUpTo("dashboard")
+                            }
                         },
                         onDeleteAccount = { accountId ->
                             viewModel.deleteAccount(accountId)
