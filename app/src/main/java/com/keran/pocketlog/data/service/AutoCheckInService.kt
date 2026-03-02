@@ -219,7 +219,11 @@ class AutoCheckInService : Service() {
         if (!isRetry) {
             val totalAccounts = accounts.size
             val newCount = (config.todaySuccessCount + successCount).coerceAtMost(totalAccounts)
-            configManager.updateConfig(config.copy(todaySuccessCount = newCount))
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+            configManager.updateConfig(config.copy(
+                todaySuccessCount = newCount,
+                lastResetDate = today
+            ))
         }
 
         updateNotification("${if (isRetry) "重试" else "自动签到"}完成: 成功 $successCount, 失败 $failCount", true)
