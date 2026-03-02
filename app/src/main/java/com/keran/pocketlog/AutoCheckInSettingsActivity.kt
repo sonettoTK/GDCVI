@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.keran.pocketlog.data.local.AppConfigManager
+import com.keran.pocketlog.data.service.CheckInScheduler
 import com.keran.pocketlog.ui.components.CustomTimePicker
 import com.keran.pocketlog.ui.theme.PocketLogTheme
 import com.keran.pocketlog.ui.theme.SoftBlue
@@ -29,17 +30,20 @@ import kotlinx.coroutines.runBlocking
 
 class AutoCheckInSettingsActivity : ComponentActivity() {
     private lateinit var configManager: AppConfigManager
+    private lateinit var scheduler: CheckInScheduler
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         
         configManager = AppConfigManager(application)
+        scheduler = CheckInScheduler(application)
 
         setContent {
             PocketLogTheme {
                 AutoCheckInScreen(
                     configManager = configManager,
+                    scheduler = scheduler,
                     onBack = { finish() }
                 )
             }
@@ -51,6 +55,7 @@ class AutoCheckInSettingsActivity : ComponentActivity() {
 @Composable
 fun AutoCheckInScreen(
     configManager: AppConfigManager,
+    scheduler: CheckInScheduler,
     onBack: () -> Unit
 ) {
     val config by configManager.configFlow.collectAsState(initial = runBlocking { configManager.configFlow.first() })
@@ -100,16 +105,17 @@ fun AutoCheckInScreen(
                     onClick = {
                         val newDelay = tempCustomDelayMinutes.toIntOrNull() ?: 0
                         scope.launch {
-                             configManager.updateConfig(
-                                config.copy(
-                                    autoCheckInTime = tempTime,
-                                    isCustomDelayEnabled = tempIsCustomDelayEnabled,
-                                    customDelayMinutes = newDelay,
-                                    isRandomDelayEnabled = tempIsRandomDelayEnabled,
-                                    autoCheckInEnabled = true,
-                                    randomDelayMillis = 0L
-                                )
+                            val updatedConfig = config.copy(
+                                autoCheckInTime = tempTime,
+                                isCustomDelayEnabled = tempIsCustomDelayEnabled,
+                                customDelayMinutes = newDelay,
+                                isRandomDelayEnabled = tempIsRandomDelayEnabled,
+                                autoCheckInEnabled = true,
+                                nextScheduledCheckInTime = 0L,
+                                randomDelayMillis = 0L
                             )
+                            configManager.updateConfig(updatedConfig)
+                            scheduler.scheduleDailyCheckIn(updatedConfig)
                         }
                         onBack()
                     },
