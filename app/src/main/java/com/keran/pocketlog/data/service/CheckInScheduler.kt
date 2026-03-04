@@ -110,20 +110,25 @@ class CheckInScheduler(private val context: Context) {
             "闹钟策略: exactAllowed=$isExactAllowed, triggerAt=${calendar.time}, currentTime=${Date()}"
         )
 
-        try {
-            // 始终优先使用 setAlarmClock，因为它在 Doze 模式下具有最强的唤醒能力
-            // 特别是对于跨天长时间等待的情况，这是最可靠的方式
-            alarmManager.setAlarmClock(
-                AlarmClockInfo(calendar.timeInMillis, showIntent),
-                operation
-            )
-            Log.d("CheckInScheduler", "Scheduled via setAlarmClock for: ${calendar.time}")
-        } catch (e: Exception) {
-            Log.e("CheckInScheduler", "Alarm scheduling failed", e)
+        if (isExactAllowed) {
+            try {
+                // 优先使用 setAlarmClock，因为它在 Doze 模式下具有最强的唤醒能力
+                // 特别是对于跨天长时间等待的情况，这是最可靠的方式
+                alarmManager.setAlarmClock(
+                    AlarmClockInfo(calendar.timeInMillis, showIntent),
+                    operation
+                )
+                Log.d("CheckInScheduler", "Scheduled via setAlarmClock for: ${calendar.time}")
+            } catch (e: Exception) {
+                Log.e("CheckInScheduler", "Alarm scheduling failed, fallback to JobScheduler", e)
+                // 失败时使用 JobScheduler 作为备用
+                CheckInJobService.scheduleBackupJob(context, config.copy(nextScheduledCheckInTime = finalAlarmTime))
+            }
+        } else {
+            // 没有精确闹钟权限，使用 JobScheduler 作为备用方案
+            Log.d("CheckInScheduler", "No exact alarm permission, using JobScheduler as fallback")
+            CheckInJobService.scheduleBackupJob(context, config.copy(nextScheduledCheckInTime = finalAlarmTime))
         }
-        
-        // 调度备用 JobScheduler
-        CheckInJobService.scheduleBackupJob(context, config.copy(nextScheduledCheckInTime = finalAlarmTime))
     }
     
     /**
