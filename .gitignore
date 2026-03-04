@@ -7,6 +7,7 @@
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
+/.idea/MarsCodeWorkspaceAppSettings.xml
 .DS_Store
 /build
 /captures
@@ -18,3 +19,4 @@ local.properties
 login_script.py
 config.yaml
 ui_design.html
+app/release/
