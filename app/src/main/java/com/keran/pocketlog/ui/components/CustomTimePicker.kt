@@ -2,6 +2,7 @@ package com.keran.pocketlog.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -18,6 +19,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.keran.pocketlog.ui.theme.BgCard
+import com.keran.pocketlog.ui.theme.BorderLight
+import com.keran.pocketlog.ui.theme.BrandPrimary
+import com.keran.pocketlog.ui.theme.BrandPrimaryLight
+import com.keran.pocketlog.ui.theme.TextPrimary
+import com.keran.pocketlog.ui.theme.TextSecondary
+import com.keran.pocketlog.ui.theme.TextTertiary
+import com.keran.pocketlog.ui.theme.hardShadow
 
 @Composable
 fun CustomTimePicker(
@@ -38,16 +47,24 @@ fun CustomTimePicker(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // 1. 大尺寸时间显示区域
+        val displayShape = RoundedCornerShape(8.dp)
         Column(
-            modifier = Modifier.padding(bottom = 24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .hardShadow(shape = displayShape, color = TextPrimary)
+                .clip(displayShape)
+                .background(BgCard)
+                .border(2.dp, TextPrimary, displayShape)
+                .padding(vertical = 18.dp)
+                .padding(bottom = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = "执行时间",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 2.sp
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = TextSecondary,
+                letterSpacing = 1.2.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
             val displayTime = formatBuffer(inputBuffer)
@@ -55,12 +72,14 @@ fun CustomTimePicker(
                 text = displayTime,
                 fontSize = 64.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary,
-                letterSpacing = 2.sp
+                color = BrandPrimary,
+                letterSpacing = 1.sp
             )
         }
 
         // 2. 快捷时间芯片栏
+        Spacer(modifier = Modifier.height(24.dp))
+
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -69,22 +88,19 @@ fun CustomTimePicker(
             contentPadding = PaddingValues(horizontal = 4.dp)
         ) {
             items(quickTimes) { time ->
-                Surface(
-                    onClick = {
-                        inputBuffer = time.replace(":", "")
-                        onTimeSelected(time)
-                    },
-                    shape = RoundedCornerShape(100.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                val chipShape = RoundedCornerShape(20.dp)
+                Box(
+                    modifier = Modifier
+                        .clip(chipShape)
+                        .background(BgCard)
+                        .border(1.dp, BorderLight, chipShape)
+                        .clickable {
+                            inputBuffer = time.replace(":", "")
+                            onTimeSelected(time)
+                        }
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
-                    Text(
-                        text = time,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Text(text = time, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                 }
             }
         }
@@ -155,15 +171,14 @@ fun KeyButton(
     modifier: Modifier = Modifier
 ) {
     val isSpecial = text == "C" || text == "DEL"
+    val shape = RoundedCornerShape(8.dp)
     
     Box(
         modifier = modifier
             .height(54.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                if (isSpecial) Color.Transparent 
-                else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-            )
+            .clip(shape)
+            .background(if (isSpecial) Color.Transparent else BgCard)
+            .border(1.dp, if (isSpecial) BorderLight else BorderLight, shape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -171,7 +186,7 @@ fun KeyButton(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                 contentDescription = "Delete",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = TextSecondary,
                 modifier = Modifier.size(24.dp)
             )
         } else {
@@ -179,7 +194,7 @@ fun KeyButton(
                 text = text,
                 fontSize = if (isSpecial) 14.sp else 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (isSpecial) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimaryContainer
+                color = if (isSpecial) TextSecondary else TextPrimary
             )
         }
     }

@@ -15,8 +15,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,11 +40,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,9 +52,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -192,7 +192,7 @@ fun DashboardScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(SoftBg),
-        contentPadding = PaddingValues(bottom = 120.dp) // Adjusted for new nav bar
+        contentPadding = PaddingValues(bottom = 116.dp)
     ) {
         // Header
         item {
@@ -224,23 +224,33 @@ fun DashboardScreen(
 
         // Run Button
         item {
-            Button(
-                onClick = onRunAll,
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressed by interactionSource.collectIsPressedAsState()
+            val shape = RoundedCornerShape(8.dp)
+            val dx = if (pressed) 2.dp else (-2).dp
+            val dy = if (pressed) 2.dp else (-2).dp
+
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
-                    .height(60.dp)
-                    .shadow(10.dp, RoundedCornerShape(20.dp), spotColor = SoftBlue.copy(alpha = 0.3f)),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = SoftBlue,
-                    contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(20.dp)
+                    .height(56.dp)
+                    .offset(x = dx, y = dy)
+                    .hardShadow(shape = shape, color = TextPrimary)
+                    .clip(shape)
+                    .background(BrandPrimary)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onRunAll
+                    ),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "立即执行所有任务",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
                 )
             }
         }
@@ -261,20 +271,34 @@ fun DashboardScreen(
         
         // Add Button
         item {
-             Button(
-                onClick = onAddAccount,
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressed by interactionSource.collectIsPressedAsState()
+            val shape = RoundedCornerShape(8.dp)
+            val dx = if (pressed) 2.dp else 0.dp
+            val dy = if (pressed) 2.dp else 0.dp
+
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 20.dp)
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = SoftBlue
-                ),
-                shape = RoundedCornerShape(20.dp),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
+                    .height(56.dp)
+                    .offset(x = dx, y = dy)
+                    .clip(shape)
+                    .background(BgCard)
+                    .border(2.dp, BrandPrimary, shape)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onAddAccount
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                Text(text = "+ 录入新账号", fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "+ 录入新账号",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = BrandPrimary
+                )
             }
         }
     }
@@ -285,29 +309,38 @@ fun HeaderSection() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 50.dp, bottom = 20.dp, start = 24.dp, end = 24.dp),
+            .padding(top = 32.dp, bottom = 24.dp, start = 24.dp, end = 24.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.Top
     ) {
         Column {
             Text(
                 text = "概览",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = TextPrimary
             )
+            Text(
+                text = "管理你的自动签到任务",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
-        // Avatar Placeholder
+        val avatarShape = RoundedCornerShape(topStart = 28.dp, topEnd = 18.dp, bottomEnd = 32.dp, bottomStart = 22.dp)
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .background(IconBgBlue, RoundedCornerShape(14.dp)),
+                .clip(avatarShape)
+                .background(BrandPrimaryLight)
+                .border(2.dp, BrandPrimary, avatarShape),
             contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .background(SoftBlue, CircleShape)
+            Text(
+                text = "P",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = BrandPrimary
             )
         }
     }
@@ -318,21 +351,24 @@ fun StatsSection(activeAccounts: Int, completedTasks: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp)
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         StatCard(
             label = "活跃账号",
             value = activeAccounts.toString().padStart(2, '0'),
-            iconColor = SoftBlue,
-            bgColor = IconBgBlue,
+            valueColor = BrandPrimary,
+            borderColor = TextPrimary,
+            shadowColor = TextPrimary,
             modifier = Modifier.weight(1f)
         )
         StatCard(
             label = "今日签到",
             value = completedTasks,
-            iconColor = SoftGreen,
-            bgColor = IconBgGreen,
+            valueColor = BrandAccent,
+            borderColor = BrandAccent,
+            shadowColor = BrandAccent,
             modifier = Modifier.weight(1f)
         )
     }
@@ -342,31 +378,35 @@ fun StatsSection(activeAccounts: Int, completedTasks: String) {
 fun StatCard(
     label: String, 
     value: String, 
-    iconColor: Color, 
-    bgColor: Color, 
+    valueColor: Color,
+    borderColor: Color,
+    shadowColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val shape = RoundedCornerShape(8.dp)
     Column(
         modifier = modifier
-            .shadow(5.dp, RoundedCornerShape(20.dp), spotColor = Color(0x05000000))
-            .background(Color.White, RoundedCornerShape(20.dp))
-            .padding(20.dp),
+            .hardShadow(shape = shape, color = shadowColor)
+            .clip(shape)
+            .background(BgCard)
+            .border(2.dp, borderColor, shape)
+            .padding(vertical = 18.dp, horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier
-                .size(50.dp)
-                .background(bgColor, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(text = value, fontWeight = FontWeight.Bold, color = iconColor, fontSize = 18.sp)
-        }
-        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = value,
+            fontSize = 36.sp,
+            fontWeight = FontWeight.Bold,
+            color = valueColor,
+            lineHeight = 36.sp
+        )
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = TextSecondary,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.6.sp,
+            modifier = Modifier.padding(top = 6.dp)
         )
     }
 }
@@ -377,14 +417,17 @@ fun AutoCheckInSection(
     onToggle: (Boolean) -> Unit,
     onTimeClick: () -> Unit
 ) {
+    val shape = RoundedCornerShape(8.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
             .padding(bottom = 24.dp)
-            .shadow(5.dp, RoundedCornerShape(20.dp), spotColor = Color(0x05000000))
-            .background(Color.White, RoundedCornerShape(20.dp))
-            .padding(20.dp)
+            .hardShadow(shape = shape, color = TextPrimary)
+            .clip(shape)
+            .background(BgCard)
+            .border(2.dp, TextPrimary, shape)
+            .padding(18.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -393,27 +436,32 @@ fun AutoCheckInSection(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable { onTimeClick() }
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onTimeClick)
             ) {
+                val iconShape = RoundedCornerShape(2.dp)
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
-                        .background(IconBgBlue, RoundedCornerShape(12.dp)),
+                        .size(44.dp)
+                        .clip(iconShape)
+                        .background(BrandPrimaryLight)
+                        .border(2.dp, BrandPrimary, iconShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_schedule_24dp),
                         contentDescription = null,
-                        tint = SoftBlue,
-                        modifier = Modifier.size(24.dp)
+                        tint = BrandPrimary,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
                         text = "每日自动签到",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = TextPrimary
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -421,34 +469,36 @@ fun AutoCheckInSection(
                             Text(
                                 text = "将在 ${config.autoCheckInTime} 执行",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = SoftBlue
+                                color = TextSecondary
                             )
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = "Set time",
-                                tint = SoftBlue,
+                                tint = BorderMedium,
                                 modifier = Modifier.size(16.dp)
                             )
                         } else {
                             Text(
                                 text = "已关闭",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
+                                color = TextTertiary
                             )
                         }
                     }
                 }
             }
             
+            Spacer(modifier = Modifier.width(16.dp))
+
             androidx.compose.material3.Switch(
                 checked = config.autoCheckInEnabled,
                 onCheckedChange = onToggle,
                 colors = androidx.compose.material3.SwitchDefaults.colors(
                     checkedThumbColor = Color.White,
-                    checkedTrackColor = SoftBlue,
+                    checkedTrackColor = BrandPrimary,
                     uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = Color(0xFFE2E8F0),
-                    uncheckedBorderColor = Color.Transparent
+                    uncheckedTrackColor = BorderLight,
+                    uncheckedBorderColor = BorderMedium
                 )
             )
         }
@@ -462,8 +512,8 @@ fun AutoCheckInSection(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(IconBgBlue, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .background(BrandPrimaryLight, RoundedCornerShape(2.dp))
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically
@@ -471,15 +521,15 @@ fun AutoCheckInSection(
                     Icon(
                         painter = painterResource(id = R.drawable.ic_schedule_24dp),
                         contentDescription = null,
-                        tint = SoftBlue,
+                        tint = BrandPrimary,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = nextTimeText,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = SoftBlue,
-                        fontWeight = FontWeight.SemiBold
+                        color = BrandPrimary,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
@@ -529,24 +579,33 @@ internal fun formatNextCheckInText(
 fun SectionTitle(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.Bold,
-        color = TextPrimary,
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = TextSecondary,
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp)
     )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AccountItem(account: Account, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val shape = RoundedCornerShape(8.dp)
+    val dx = if (pressed) 2.dp else 0.dp
+    val dy = if (pressed) 2.dp else 0.dp
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 6.dp)
-            .shadow(2.dp, RoundedCornerShape(16.dp), spotColor = Color(0x05000000))
-            .background(Color.White, RoundedCornerShape(16.dp))
-            .clip(RoundedCornerShape(16.dp))
+            .padding(horizontal = 24.dp, vertical = 4.dp)
+            .offset(x = dx, y = dy)
+            .clip(shape)
+            .background(BgCard)
+            .border(1.dp, BorderLight, shape)
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
                 onClick = onClick,
                 onLongClick = onLongClick
             )
@@ -560,35 +619,40 @@ fun AccountItem(account: Account, onClick: () -> Unit, onLongClick: () -> Unit) 
                     .size(10.dp)
                     .background(
                         when(account.status) {
-                            AccountStatus.SUCCESS -> SoftGreen
-                            AccountStatus.FAILURE -> SoftRed
-                            else -> SoftYellow
+                            AccountStatus.SUCCESS -> Success
+                            AccountStatus.FAILURE -> Error
+                            else -> TextTertiary
                         }, 
                         CircleShape
                     )
             )
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(
                     text = account.username,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = TextPrimary
                 )
                 Text(
-                    text = if (account.note.isNotEmpty()) account.note else "无备注",
+                    text = buildString {
+                        if (account.note.isNotEmpty()) {
+                            append(account.note)
+                            append(" | ")
+                        }
+                        append("打卡: ")
+                        append(account.checkInCount)
+                        append("次 | 最近: ")
+                        append(account.lastCheckInTime)
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
-                )
-                Text(
-                    text = "打卡: ${account.checkInCount}次 | 最近: ${account.lastCheckInTime}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary.copy(alpha = 0.7f)
+                    color = TextTertiary,
+                    modifier = Modifier.padding(top = 2.dp)
                 )
             }
         }
         
         // Chevron
-        Text("›", color = Color(0xFFCBD5E0), fontSize = 24.sp, fontWeight = FontWeight.Light)
+        Text("›", color = BorderMedium, fontSize = 22.sp, fontWeight = FontWeight.Light)
     }
 }

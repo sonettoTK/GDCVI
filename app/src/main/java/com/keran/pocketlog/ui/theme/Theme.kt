@@ -10,34 +10,43 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.compose.ui.graphics.drawscope.translate
 
-// Soft Clean Theme (Light Only)
 private val LightColorScheme = lightColorScheme(
-    primary = SoftBlue,
-    onPrimary = PureWhite,
-    primaryContainer = IconBgBlue,
-    onPrimaryContainer = SoftBlue,
-    secondary = SoftGreen,
-    onSecondary = PureWhite,
-    secondaryContainer = IconBgGreen,
-    onSecondaryContainer = SoftGreen,
-    tertiary = SoftYellow,
-    onTertiary = PureWhite,
-    background = SoftBg,
+    primary = BrandPrimary,
+    onPrimary = BgCard,
+    primaryContainer = BrandPrimaryLight,
+    onPrimaryContainer = BrandPrimary,
+    secondary = BrandAccent,
+    onSecondary = BgCard,
+    secondaryContainer = BrandAccentLight,
+    onSecondaryContainer = BrandAccent,
+    tertiary = Info,
+    onTertiary = BgCard,
+    background = BgPrimary,
     onBackground = TextPrimary,
-    surface = PureWhite,
+    surface = BgCard,
     onSurface = TextPrimary,
-    surfaceVariant = SoftBg,
+    surfaceVariant = BgSecondary,
     onSurfaceVariant = TextSecondary,
-    outline = BorderLine,
-    error = SoftRed,
-    onError = PureWhite,
+    outline = BorderLight,
+    error = Error,
+    onError = BgCard,
     errorContainer = ErrorBg,
-    onErrorContainer = SoftRed
+    onErrorContainer = Error
 )
 
 @Composable
@@ -63,4 +72,23 @@ fun PocketLogTheme(
         typography = Typography,
         content = content
     )
+}
+
+fun Modifier.hardShadow(
+    shape: Shape,
+    color: Color = TextPrimary,
+    offsetX: Dp = 4.dp,
+    offsetY: Dp = 4.dp
+): Modifier = drawBehind {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val path = when (outline) {
+        is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
+        is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
+        is Outline.Generic -> outline.path
+    }
+    
+    // 简单的位移绘制
+    translate(left = offsetX.toPx(), top = offsetY.toPx()) {
+        drawPath(path = path, color = color)
+    }
 }

@@ -2,6 +2,8 @@ package com.keran.pocketlog
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,8 +23,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        
-        // 观察配置变化，动态设置是否从最近任务列表中排除
+
+        handleIntent(intent)
+
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.uiState.collect { state ->
@@ -35,6 +38,34 @@ class MainActivity : ComponentActivity() {
             PocketLogTheme {
                 MainScreen()
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent) {
+        val action = intent.action
+        val data = intent.data
+
+        if (action == Intent.ACTION_VIEW && data != null) {
+            val path = data.path
+            if (path != null && (path.endsWith(".yaml") || path.endsWith(".yml"))) {
+                importConfigFromUri(data)
+            }
+        }
+    }
+
+    private fun importConfigFromUri(uri: Uri) {
+        try {
+            val inputStream = contentResolver.openInputStream(uri)
+            if (inputStream != null) {
+                viewModel.importConfig(inputStream)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 

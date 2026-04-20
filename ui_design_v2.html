@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PocketLog - 全新UI设计 V2.0</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            /* 全新配色系统 - 深色霓虹主题 */
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-tertiary: #1a1a25;
+            --bg-card: rgba(26, 26, 37, 0.8);
+            
+            /* 霓虹强调色 */
+            --neon-cyan: #00f5ff;
+            --neon-purple: #b829dd;
+            --neon-pink: #ff006e;
+            --neon-orange: #ff6b35;
+            --neon-green: #39ff14;
+            --neon-yellow: #ffd700;
+            
+            /* 渐变 */
+            --gradient-primary: linear-gradient(135deg, #00f5ff 0%, #b829dd 100%);
+            --gradient-secondary: linear-gradient(135deg, #ff006e 0%, #ff6b35 100%);
+            --gradient-success: linear-gradient(135deg, #39ff14 0%, #00f5ff 100%);
+            --gradient-card: linear-gradient(145deg, rgba(26, 26, 37, 0.9) 0%, rgba(18, 18, 26, 0.95) 100%);
+            
+            /* 文字 */
+            --text-primary: #ffffff;
+            --text-secondary: rgba(255, 255, 255, 0.7);
+            --text-tertiary: rgba(255, 255, 255, 0.5);
+            --text-muted: rgba(255, 255, 255, 0.3);
+            
+            /* 玻璃效果 */
+            --glass-bg: rgba(26, 26, 37, 0.6);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-highlight: rgba(255, 255, 255, 0.05);
+            
+            /* 阴影 */
+            --shadow-neon-cyan: 0 0 20px rgba(0, 245, 255, 0.3);
+            --shadow-neon-purple: 0 0 20px rgba(184, 41, 221, 0.3);
+            --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.4);
+            
+            /* 间距 */
+            --spacing-xs: 4px;
+            --spacing-sm: 8px;
+            --spacing-md: 16px;
+            --spacing-lg: 24px;
+            --spacing-xl: 32px;
+            
+            /* 圆角 */
+            --radius-sm: 8px;
+            --radius-md: 16px;
+            --radius-lg: 24px;
+            --radius-xl: 32px;
+            --radius-full: 9999px;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        /* 动态背景 */
+        .ambient-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+        
+        .ambient-bg::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: 
+                radial-gradient(ellipse at 20% 20%, rgba(0, 245, 255, 0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 80%, rgba(184, 41, 221, 0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 50%, rgba(255, 0, 110, 0.05) 0%, transparent 60%);
+            animation: ambientMove 20s ease-in-out infinite;
+        }
+        
+        @keyframes ambientMove {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(2%, 2%) rotate(120deg); }
+            66% { transform: translate(-2%, 1%) rotate(240deg); }
+        }
+        
+        /* 网格背景 */
+        .grid-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: 1;
+        }
+        
+        /* 手机框架 */
+        .phone-frame {
+            position: relative;
+            max-width: 414px;
+            margin: 0 auto;
+            min-height: 100vh;
+            background: var(--bg-primary);
+            z-index: 2;
+            overflow: hidden;
+        }
+        
+        /* 状态栏 */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            background: linear-gradient(180deg, rgba(10, 10, 15, 0.9) 0%, transparent 100%);
+        }
+        
+        .status-time {
+            letter-spacing: 0.5px;
+        }
+        
+        .status-icons {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        
+        .status-icon {
+            width: 18px;
+            height: 18px;
+            background: var(--text-primary);
+            mask-size: contain;
+            mask-repeat: no-repeat;
+            mask-position: center;
+        }
+        
+        /* 页面容器 */
+        .page {
+            display: none;
+            padding: 0 20px 120px;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        .page.active {
+            display: block;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* 页面头部 */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            margin-bottom: 8px;
+        }
+        
+        .page-title {
+            font-size: 32px;
+            font-weight: 800;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.5px;
+        }
+        
+        .page-subtitle {
+            font-size: 14px;
+            color: var(--text-tertiary);
+            margin-top: 4px;
+        }
+        
+        .header-avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: var(--radius-md);
+            background: var(--gradient-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            box-shadow: var(--shadow-neon-cyan);
+        }
+        
+        /* 玻璃卡片 */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-lg);
+            padding: var(--spacing-lg);
+            margin-bottom: var(--spacing-md);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+        }
+        
+        /* 霓虹按钮 */
+        .btn-neon {
+            position: relative;
+            padding: 16px 32px;
+            border: none;
+            border-radius: var(--radius-full);
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--bg-primary);
+            background: var(--gradient-primary);
+            cursor: pointer;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+        
+        .btn-neon::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.5s ease;
+        }
+        
+        .btn-neon:hover::before {
+            left: 100%;
+        }
+        
+        .btn-neon:active {
+            transform: scale(0.98);
+        }
+        
+        .btn-neon.glow {
+            box-shadow: var(--shadow-neon-cyan);
+        }
+        
+        /* 统计卡片网格 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: var(--spacing-md);
+        }
+        
+        .stat-card {
+            background: var(--gradient-card);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .stat-card::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.05) 0%, transparent 70%);
+        }
+        
+        .stat-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            margin-bottom: 12px;
+        }
+        
+        .stat-icon.cyan {
+            background: rgba(0, 245, 255, 0.15);
+            box-shadow: 0 0 20px rgba(0, 245, 255, 0.2);
+        }
+        
+        .stat-icon.purple {
+            background: rgba(184, 41, 221, 0.15);
+            box-shadow: 0 0 20px rgba(184, 41, 221, 0.2);
+        }
+        
+        .stat-value {
+            font-size: 28px;
+            font-weight: 800;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+        
+        .stat-label {
+            font-size: 13px;
+            color: var(--text-tertiary);
+            font-weight: 500;
+        }
+        
+        /* 自动签到卡片 */
+        .auto-checkin-card {
+            background: var(--gradient-card);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            margin-bottom: var(--spacing-md);
+        }
+        
+        .checkin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        
+        .checkin-info {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        
+        .checkin-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: var(--radius-md);
+            background: rgba(0, 245, 255, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            box-shadow: 0 0 20px rgba(0, 245, 255, 0.15);
+        }
+        
+        .checkin-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        .checkin-subtitle {
+            font-size: 13px;
+            color: var(--neon-cyan);
+            margin-top: 2px;
+        }
+        
+        /* 开关 */
+        .switch {
+            width: 52px;
+            height: 28px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: var(--radius-full);
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .switch.active {
+            background: var(--gradient-primary);
+        }
+        
+        .switch-thumb {
+            width: 24px;
+            height: 24px;
+            background: white;
+            border-radius: 50%;
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        .switch.active .switch-thumb {
+            left: 26px;
+        }
+        
+        /* 下次打卡时间 */
+        .next-checkin {
+            background: rgba(0, 245, 255, 0.08);
+            border: 1px solid rgba(0, 245, 255, 0.2);
+            border-radius: var(--radius-md);
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .next-checkin-icon {
+            font-size: 16px;
+        }
+        
+        .next-checkin-text {
+            font-size: 14px;
+            color: var(--neon-cyan);
+            font-weight: 500;
+        }
+        
+        /* 分区标题 */
+        .section-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin: 24px 0 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .section-title::before {
+            content: '';
+            width: 4px;
+            height: 20px;
+            background: var(--gradient-primary);
+            border-radius: 2px;
+        }
+        
+        /* 账号列表 */
+        .account-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .account-item {
+            background: var(--gradient-card);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-lg);
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .account-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: var(--neon-cyan);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .account-item:hover::before {
+            opacity: 1;
+        }
+        
+        .account-item:hover {
+            transform: translateX(4px);
+            border-color: rgba(0, 245, 255, 0.3);
+        }
+        
+        .account-status {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        
+        .account-status.success {
+            background: var(--neon-green);
+            box-shadow: 0 0 10px var(--neon-green);
+        }
+        
+        .account-status.pending {
+            background: var(--neon-yellow);
+            box-shadow: 0 0 10px var(--neon-yellow);
+        }
+        
+        .account-status.error {
+            background: var(--neon-pink);
+            box-shadow: 0 0 10px var(--neon-pink);
+        }
+        
+        .account-info {
+            flex: 1;
+        }
+        
+        .account-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+        
+        .account-note {
+            font-size: 12px;
+            color: var(--text-tertiary);
+        }
+        
+        .account-meta {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 6px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .account-arrow {
+            font-size: 20px;
+            color: var(--text-muted);
+        }
+        
+        /* 添加按钮 */
+        .btn-add {
+            background: transparent;
+            border: 2px dashed rgba(255, 255, 255, 0.2);
+            border-radius: var(--radius-lg);
+            padding: 18px;
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 12px;
+        }
+        
+        .btn-add:hover {
+            border-color: var(--neon-cyan);
+            color: var(--neon-cyan);
+            background: rgba(0, 245, 255, 0.05);
+        }
+        
+        /* 底部导航 - 浮动胶囊 */
+        .bottom-nav {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(26, 26, 37, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-full);
+            padding: 8px;
+            display: flex;
+            gap: 4px;
+            z-index: 100;
+            box-shadow: 
+                0 8px 32px rgba(0, 0, 0, 0.4),
+                0 0 0 1px rgba(255, 255, 255, 0.05);
+        }
+        
+        .nav-item {
+            padding: 12px 20px;
+            border-radius: var(--radius-full);
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-tertiary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .nav-item.active {
+            color: var(--bg-primary);
+            background: var(--gradient-primary);
+        }
+        
+        .nav-item:not(.active):hover {
+            color: var(--text-secondary);
+            background: rgba(255, 255, 255, 0.05);
+        }
+        
+        /* 录入页面 */
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            padding-left: 4px;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-md);
+            color: var(--text-primary);
+            font-size: 15px;
+            font-family: inherit;
+            transition: all 0.3s ease;
+        }
+        
+        .form-input:focus {
+            outline: none;
+            border-color: var(--neon-cyan);
+            background: rgba(0, 245, 255, 0.05);
+            box-shadow: 0 0 20px rgba(0, 245, 255, 0.1);
+        }
+        
+        .form-input::placeholder {
+            color: var(--text-muted);
+        }
+        
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        
+        .btn-secondary {
+            padding: 14px 24px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-md);
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .btn-secondary:hover {
+            border-color: var(--neon-cyan);
+            color: var(--neon-cyan);
+        }
+        
+        /* 日志页面 */
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .live-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            background: rgba(0, 245, 255, 0.1);
+            border: 1px solid rgba(0, 245, 255, 0.3);
+            border-radius: var(--radius-full);
+        }
+        
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--neon-cyan);
+            border-radius: 50%;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+        
+        .live-text {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--neon-cyan);
+            letter-spacing: 1px;
+        }
+        
+        /* 时间线 */
+        .timeline {
+            position: relative;
+            padding-left: 28px;
+        }
+        
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 8px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: linear-gradient(180deg, var(--neon-cyan), var(--neon-purple));
+            opacity: 0.3;
+        }
+        
+        .timeline-item {
+            position: relative;
+            padding-bottom: 24px;
+        }
+        
+        .timeline-dot {
+            position: absolute;
+            left: -24px;
+            top: 4px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--bg-primary);
+            border: 2px solid var(--neon-cyan);
+        }
+        
+        .timeline-dot.success {
+            background: var(--neon-green);
+            border-color: var(--neon-green);
+            box-shadow: 0 0 10px var(--neon-green);
+        }
+        
+        .timeline-dot.error {
+            background: var(--neon-pink);
+            border-color: var(--neon-pink);
+            box-shadow: 0 0 10px var(--neon-pink);
+        }
+        
+        .timeline-dot.warning {
+            background: var(--neon-yellow);
+            border-color: var(--neon-yellow);
+            box-shadow: 0 0 10px var(--neon-yellow);
+        }
+        
+        .timeline-time {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+            margin-bottom: 6px;
+        }
+        
+        .timeline-content {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+        
+        .timeline-content.success {
+            background: rgba(57, 255, 20, 0.08);
+            border-color: rgba(57, 255, 20, 0.2);
+            color: var(--neon-green);
+        }
+        
+        .timeline-content.error {
+            background: rgba(255, 0, 110, 0.08);
+            border-color: rgba(255, 0, 110, 0.2);
+            color: var(--neon-pink);
+        }
+        
+        /* 设置页面 */
+        .settings-group {
+            margin-bottom: 24px;
+        }
+        
+        .settings-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+            padding-left: 4px;
+        }
+        
+        .settings-card {
+            background: var(--gradient-card);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+        }
+        
+        .settings-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 20px;
+            border-bottom: 1px solid var(--glass-border);
+        }
+        
+        .settings-item:last-child {
+            border-bottom: none;
+        }
+        
+        .settings-item-info h4 {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+        
+        .settings-item-info p {
+            font-size: 12px;
+            color: var(--text-tertiary);
+        }
+        
+        .btn-danger {
+            padding: 14px 24px;
+            background: rgba(255, 0, 110, 0.1);
+            border: 1px solid rgba(255, 0, 110, 0.3);
+            border-radius: var(--radius-md);
+            color: var(--neon-pink);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+        
+        .btn-danger:hover {
+            background: rgba(255, 0, 110, 0.2);
+            box-shadow: 0 0 20px rgba(255, 0, 110, 0.2);
+        }
+        
+        /* 危险区域 */
+        .danger-zone {
+            background: rgba(255, 0, 110, 0.05);
+            border: 1px solid rgba(255, 0, 110, 0.2);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            margin-top: 24px;
+        }
+        
+        .danger-zone-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--neon-pink);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        /* 空状态 */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+        }
+        
+        .empty-icon {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 20px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.03);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+        }
+        
+        .empty-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+        
+        .empty-desc {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        
+        /* 滚动条美化 */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <div class="ambient-bg"></div>
+    <div class="grid-overlay"></div>
+    
+    <div class="phone-frame">
+        <!-- 状态栏 -->
+        <div class="status-bar">
+            <span class="status-time">9:41</span>
+            <div class="status-icons">
+                <span>📶</span>
+                <span>📡</span>
+                <span>🔋</span>
+            </div>
+        </div>
+        
+        <!-- 概览页面 -->
+        <div class="page active" id="page-dashboard">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">概览</h1>
+                    <p class="page-subtitle">欢迎回来，准备开始打卡</p>
+                </div>
+                <div class="header-avatar">👤</div>
+            </div>
+            
+            <!-- 统计卡片 -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon cyan">👥</div>
+                    <div class="stat-value">05</div>
+                    <div class="stat-label">活跃账号</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon purple">✓</div>
+                    <div class="stat-value">3/5</div>
+                    <div class="stat-label">今日签到</div>
+                </div>
+            </div>
+            
+            <!-- 自动签到 -->
+            <div class="auto-checkin-card">
+                <div class="checkin-header">
+                    <div class="checkin-info">
+                        <div class="checkin-icon">⏰</div>
+                        <div>
+                            <div class="checkin-title">每日自动签到</div>
+                            <div class="checkin-subtitle">将在 08:30 执行</div>
+                        </div>
+                    </div>
+                    <div class="switch active" onclick="this.classList.toggle('active')">
+                        <div class="switch-thumb"></div>
+                    </div>
+                </div>
+                <div class="next-checkin">
+                    <span class="next-checkin-icon">📅</span>
+                    <span class="next-checkin-text">下次打卡: 今天 08:30</span>
+                </div>
+            </div>
+            
+            <!-- 立即执行按钮 -->
+            <button class="btn-neon glow" style="margin-bottom: 8px;">
+                ⚡ 立即执行所有任务
+            </button>
+            
+            <!-- 账号列表 -->
+            <h2 class="section-title">账号列表</h2>
+            <div class="account-list">
+                <div class="account-item">
+                    <div class="account-status success"></div>
+                    <div class="account-info">
+                        <div class="account-name">2021001234</div>
+                        <div class="account-note">主账号 - 实习打卡</div>
+                        <div class="account-meta">打卡: 15次 | 最近: 今天 08:15</div>
+                    </div>
+                    <span class="account-arrow">›</span>
+                </div>
+                <div class="account-item">
+                    <div class="account-status success"></div>
+                    <div class="account-info">
+                        <div class="account-name">2021005678</div>
+                        <div class="account-note">副账号</div>
+                        <div class="account-meta">打卡: 12次 | 最近: 今天 08:16</div>
+                    </div>
+                    <span class="account-arrow">›</span>
+                </div>
+                <div class="account-item">
+                    <div class="account-status pending"></div>
+                    <div class="account-info">
+                        <div class="account-name">2021009012</div>
+                        <div class="account-note">测试账号</div>
+                        <div class="account-meta">打卡: 8次 | 最近: 昨天 08:30</div>
+                    </div>
+                    <span class="account-arrow">›</span>
+                </div>
+                <div class="account-item">
+                    <div class="account-status error"></div>
+                    <div class="account-info">
+                        <div class="account-name">2021003456</div>
+                        <div class="account-note">备用账号</div>
+                        <div class="account-meta">打卡: 5次 | 最近: 3天前</div>
+                    </div>
+                    <span class="account-arrow">›</span>
+                </div>
+            </div>
+            
+            <button class="btn-add">+ 录入新账号</button>
+        </div>
+        
+        <!-- 录入页面 -->
+        <div class="page" id="page-editor">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">添加账号</h1>
+                    <p class="page-subtitle">请完善以下打卡所需信息</p>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">学号</label>
+                <input type="text" class="form-input" placeholder="请输入学号">
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">密码</label>
+                <input type="password" class="form-input" placeholder="请输入密码">
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">备注（选填）</label>
+                <input type="text" class="form-input" placeholder="添加备注信息">
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">省份</label>
+                    <input type="text" class="form-input" placeholder="广东省" value="广东省">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">城市</label>
+                    <input type="text" class="form-input" placeholder="广州市">
+                </div>
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">区县</label>
+                    <input type="text" class="form-input" placeholder="天河区">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">详细地址</label>
+                    <input type="text" class="form-input" placeholder="街道门牌号">
+                </div>
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">纬度 (Lat)</label>
+                    <input type="text" class="form-input" placeholder="23.1291">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">经度 (Lng)</label>
+                    <input type="text" class="form-input" placeholder="113.2644">
+                </div>
+            </div>
+            
+            <button class="btn-secondary" style="margin-bottom: 20px;">
+                📍 自动获取坐标
+            </button>
+            
+            <button class="btn-neon glow">保存并应用</button>
+            <button class="btn-secondary" style="margin-top: 12px;">放弃更改</button>
+        </div>
+        
+        <!-- 日志页面 -->
+        <div class="page" id="page-monitor">
+            <div class="log-header">
+                <div>
+                    <h1 class="page-title">运行日志</h1>
+                    <p class="page-subtitle">Total Events: 24</p>
+                </div>
+                <div class="live-badge">
+                    <div class="live-dot"></div>
+                    <span class="live-text">LIVE</span>
+                </div>
+            </div>
+            
+            <div class="timeline">
+                <div class="timeline-item">
+                    <div class="timeline-dot success"></div>
+                    <div class="timeline-time">08:30:15</div>
+                    <div class="timeline-content success">
+                        ✅ 账号 2021001234 打卡成功<br>
+                        📍 位置: 广州市天河区
+                    </div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-dot success"></div>
+                    <div class="timeline-time">08:30:12</div>
+                    <div class="timeline-content success">
+                        ✅ 账号 2021005678 打卡成功
+                    </div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-dot"></div>
+                    <div class="timeline-time">08:30:10</div>
+                    <div class="timeline-content">
+                        开始执行打卡任务，共 4 个账号
+                    </div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-dot warning"></div>
+                    <div class="timeline-time">08:15:42</div>
+                    <div class="timeline-content error">
+                        ⚠️ 账号 2021003456 登录失败，请检查密码
+                    </div>
+                </div>
+                <div class="timeline-item">
+                    <div class="timeline-dot"></div>
+                    <div class="timeline-time">08:00:00</div>
+                    <div class="timeline-content">
+                        定时任务触发，准备执行自动签到
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 设置页面 -->
+        <div class="page" id="page-settings">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">系统设置</h1>
+                    <p class="page-subtitle">配置应用参数</p>
+                </div>
+            </div>
+            
+            <div class="settings-group">
+                <div class="settings-title">基础配置</div>
+                <div class="settings-card">
+                    <div class="settings-item">
+                        <div class="settings-item-info">
+                            <h4>导入配置文件</h4>
+                            <p>从 config.yaml 导入账号</p>
+                        </div>
+                        <button class="btn-neon" style="width: auto; padding: 10px 20px; font-size: 13px;">
+                            导入
+                        </button>
+                    </div>
+                    <div class="settings-item">
+                        <div class="settings-item-info">
+                            <h4>坐标随机抖动</h4>
+                            <p>当前: 0.0002 (约10-25米)</p>
+                        </div>
+                        <input type="text" class="form-input" value="0.0002" style="width: 100px; text-align: center; padding: 10px;">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="settings-group">
+                <div class="settings-title">保活与隐私</div>
+                <div class="settings-card">
+                    <div class="settings-item">
+                        <div class="settings-item-info">
+                            <h4>前台驻留服务</h4>
+                            <p>在通知栏显示图标，防止后台被杀</p>
+                        </div>
+                        <div class="switch active" onclick="this.classList.toggle('active')">
+                            <div class="switch-thumb"></div>
+                        </div>
+                    </div>
+                    <div class="settings-item">
+                        <div class="settings-item-info">
+                            <h4>隐藏后台卡片</h4>
+                            <p>在多任务列表中隐藏 App 内容</p>
+                        </div>
+                        <div class="switch" onclick="this.classList.toggle('active')">
+                            <div class="switch-thumb"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="settings-group">
+                <div class="settings-title">运行优化</div>
+                <div class="settings-card">
+                    <div class="settings-item" style="flex-direction: column; align-items: stretch;">
+                        <p style="font-size: 13px; color: var(--text-tertiary); margin-bottom: 16px;">
+                            为确保定时任务准时触发，建议开启以下选项：
+                        </p>
+                        <button class="btn-neon" style="margin-bottom: 12px;">
+                            申请忽略电池优化
+                        </button>
+                        <button class="btn-secondary">
+                            应用详情 (开启自启动)
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="danger-zone">
+                <div class="danger-zone-title">
+                    <span>⚠️</span> 危险区域
+                </div>
+                <button class="btn-danger">清空所有数据</button>
+            </div>
+        </div>
+        
+        <!-- 底部导航 -->
+        <nav class="bottom-nav">
+            <div class="nav-item active" onclick="switchPage('dashboard')">概览</div>
+            <div class="nav-item" onclick="switchPage('editor')">录入</div>
+            <div class="nav-item" onclick="switchPage('monitor')">日志</div>
+            <div class="nav-item" onclick="switchPage('settings')">设置</div>
+        </nav>
+    </div>
+    
+    <script>
+        function switchPage(pageName) {
+            // 隐藏所有页面
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.remove('active');
+            });
+            
+            // 显示目标页面
+            document.getElementById('page-' + pageName).classList.add('active');
+            
+            // 更新导航状态
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            event.target.classList.add('active');
+        }
+        
+        // 更新时间
+        function updateTime() {
+            const now = new Date();
+            const hours = now.getHours().toString().padStart(2, '0');
+            const minutes = now.getMinutes().toString().padStart(2, '0');
+            document.querySelector('.status-time').textContent = hours + ':' + minutes;
+        }
+        updateTime();
+        setInterval(updateTime, 60000);
+    </script>
+</body>
+</html>
