@@ -10,10 +10,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -28,11 +32,21 @@ import com.keran.pocketlog.ui.viewmodel.MainUiState
 @Composable
 fun MonitorScreen(uiState: MainUiState) {
     val listState = rememberLazyListState()
+    val animatedLogIds = remember { mutableStateListOf<Long>() }
+    var lastProcessedIndex by remember { mutableIntStateOf(-1) }
+    var isUserScrolling by remember { mutableStateOf(false) }
 
-    // Auto-scroll to bottom when new logs arrive
     LaunchedEffect(uiState.logs.size) {
-        if (uiState.logs.isNotEmpty()) {
-            listState.animateScrollToItem(uiState.logs.size - 1)
+        if (uiState.logs.size > lastProcessedIndex + 1) {
+            for (i in lastProcessedIndex + 1 until uiState.logs.size) {
+                delay(120)
+                animatedLogIds.add(uiState.logs[i].id)
+                lastProcessedIndex = i
+
+                if (!isUserScrolling && i == uiState.logs.size - 1) {
+                    listState.scrollToItem(i)
+                }
+            }
         }
     }
 
@@ -45,16 +59,8 @@ fun MonitorScreen(uiState: MainUiState) {
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // Header Section with status bar padding
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-            ) {
-                LogHeader(count = uiState.logs.size)
-            }
+            LogHeader(count = uiState.logs.size)
 
-            // Timeline Content
             Box(modifier = Modifier.weight(1f)) {
                 if (uiState.logs.isEmpty()) {
                     EmptyLogPlaceholder()
@@ -63,7 +69,7 @@ fun MonitorScreen(uiState: MainUiState) {
                         state = listState,
                         contentPadding = PaddingValues(
                             bottom = 100.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-                            top = 8.dp
+                            top = 0.dp
                         ),
                         modifier = Modifier.fillMaxSize()
                     ) {
@@ -71,9 +77,10 @@ fun MonitorScreen(uiState: MainUiState) {
                             items = uiState.logs,
                             key = { it.id }
                         ) { log ->
-                            TimelineLogItem(
+                            val isVisible = log.id in animatedLogIds
+                            AnimatedLogItem(
                                 log = log,
-                                modifier = Modifier.animateItem()
+                                isVisible = isVisible
                             )
                         }
                     }
@@ -85,35 +92,29 @@ fun MonitorScreen(uiState: MainUiState) {
 
 @Composable
 private fun LogHeader(count: Int) {
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .padding(top = 32.dp, bottom = 16.dp)
+            .padding(top = 32.dp, bottom = 24.dp, start = 24.dp, end = 24.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        Column {
             Text(
                 text = "运行日志",
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = TextPrimary
             )
-            
-            // Live Indicator with Pulse Animation
-            PulsingLiveIndicator()
+            Text(
+                text = "共 $count 条记录",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
-        
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        Text(
-            text = "Total Events: $count",
-            style = MaterialTheme.typography.labelSmall,
-            color = TextTertiary
-        )
+
+        PulsingLiveIndicator()
     }
 }
 
@@ -154,6 +155,32 @@ private fun PulsingLiveIndicator() {
 }
 
 @Composable
+private fun AnimatedLogItem(
+    log: LogEntry,
+    isVisible: Boolean
+) {
+    val alpha by animateFloatAsState(
+        targetValue = if (isVisible) 1f else 0f,
+        animationSpec = tween(250, easing = LinearOutSlowInEasing),
+        label = "alpha"
+    )
+
+    val offsetX by animateFloatAsState(
+        targetValue = if (isVisible) 0f else (-30f),
+        animationSpec = tween(300, easing = EaseOutCubic),
+        label = "offsetX"
+    )
+
+    Box(
+        modifier = Modifier
+            .alpha(alpha)
+            .offset(x = offsetX.dp)
+    ) {
+        TimelineLogItem(log = log)
+    }
+}
+
+@Composable
 private fun TimelineLogItem(
     log: LogEntry,
     modifier: Modifier = Modifier
@@ -168,19 +195,17 @@ private fun TimelineLogItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min) // Important for timeline continuity
+            .height(IntrinsicSize.Min)
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.Top
     ) {
-        // Timeline Column
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .width(20.dp)
+                .width(16.dp)
                 .fillMaxHeight()
         ) {
-            // Top Line
-            Canvas(modifier = Modifier.width(2.dp).height(12.dp)) {
+            Canvas(modifier = Modifier.width(2.dp).height(8.dp)) {
                 drawLine(
                     color = BorderLight,
                     start = Offset(size.width / 2, 0f),
@@ -188,16 +213,14 @@ private fun TimelineLogItem(
                     strokeWidth = 2.dp.toPx()
                 )
             }
-            
-            // Node
-            Canvas(modifier = Modifier.size(10.dp)) {
+
+            Canvas(modifier = Modifier.size(8.dp)) {
                 when (log.type) {
                     LogType.INFO -> drawCircle(color = dotColor, style = Stroke(width = 2.dp.toPx()))
                     else -> drawCircle(color = dotColor)
                 }
             }
-            
-            // Bottom Line (fills the rest)
+
             Canvas(modifier = Modifier.width(2.dp).weight(1f)) {
                 drawLine(
                     color = BorderLight,
@@ -208,48 +231,54 @@ private fun TimelineLogItem(
             }
         }
 
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
-        // Content Column
         Column(
             modifier = Modifier
-                .padding(bottom = 24.dp)
+                .padding(bottom = 16.dp)
                 .weight(1f)
         ) {
-            // Time Label
             Text(
                 text = log.formattedTime,
                 style = MaterialTheme.typography.labelSmall,
                 color = TextTertiary
             )
-            
-            Spacer(modifier = Modifier.height(6.dp))
-            
-            // Message Card/Text
-            run {
-                val shape = RoundedCornerShape(
-                    topStart = 2.dp,
-                    topEnd = 12.dp,
-                    bottomEnd = 12.dp,
-                    bottomStart = 12.dp
-                )
-                val cardBg = if (log.type == LogType.ERROR) ErrorBg else BgCard
-                val border = if (log.type == LogType.ERROR) ErrorBg else BorderLight
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape)
-                        .background(cardBg)
-                        .border(1.dp, border, shape)
-                        .padding(12.dp)
-                ) {
-                    Text(
-                        text = log.message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (log.type == LogType.ERROR) Error else TextPrimary
-                    )
-                }
+            Spacer(modifier = Modifier.height(4.dp))
+
+            val shape = RoundedCornerShape(8.dp)
+            val cardBg = when (log.type) {
+                LogType.ERROR -> ErrorBg
+                LogType.SUCCESS -> Success.copy(alpha = 0.1f)
+                LogType.WARNING -> Warning.copy(alpha = 0.1f)
+                LogType.INFO -> BgCard
+            }
+            val border = when (log.type) {
+                LogType.ERROR -> Error.copy(alpha = 0.3f)
+                LogType.SUCCESS -> Success.copy(alpha = 0.3f)
+                LogType.WARNING -> Warning.copy(alpha = 0.3f)
+                LogType.INFO -> BorderLight
+            }
+            val textColor = when (log.type) {
+                LogType.ERROR -> Error
+                LogType.SUCCESS -> Success
+                LogType.WARNING -> Warning
+                LogType.INFO -> TextPrimary
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(cardBg)
+                    .border(1.dp, border, shape)
+                    .padding(10.dp)
+            ) {
+                Text(
+                    text = log.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = textColor
+                )
             }
         }
     }
@@ -293,4 +322,4 @@ private fun EmptyLogPlaceholder() {
     }
 }
 
-private fun Modifier.animateItem(): Modifier = this
+

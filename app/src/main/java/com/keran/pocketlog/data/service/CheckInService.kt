@@ -37,8 +37,7 @@ class CheckInService {
     private val userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
     fun sign_in(account: Account, offsetRange: Double, logger: Logger): CheckInResult {
-        logger.log("==================================================")
-        logger.log("正在处理账号: ${account.username}")
+        logger.log("正在处理: ${account.username}")
 
         // Create a fresh CookieJar for this session
         val cookieStore = HashMap<String, MutableMap<String, Cookie>>()
@@ -73,7 +72,6 @@ class CheckInService {
             
             val response1 = client.newCall(request1).execute()
             response1.close()
-            logger.log("✅ 已访问登录页面，建立会话")
 
             // 2. Get Captcha
             val captchaRequest = Request.Builder()
@@ -117,7 +115,6 @@ class CheckInService {
                 logger.log("❌ 获取验证码失败", LogType.ERROR)
                 return CheckInResult(false)
             }
-            logger.log("✅ 获取验证码成功: $captchaValue")
 
             // 3. Login
             val loginBody = FormBody.Builder()
@@ -170,21 +167,17 @@ class CheckInService {
 
                 if (name == "Xtcs" || id == "Xtcs") {
                     xtcsValue = value
-                    logger.log("✅ 提取 Xtcs: ${xtcsValue.take(50)}...")
                 }
                 if (name == "Xtu" || id == "Xtu") {
                     xtuValue = value
-                    logger.log("✅ 提取 Xtu: $xtuValue")
                 }
                 if (name == "Xtdm" || id == "Xtdm") {
                     xtdmValue = value
-                    logger.log("✅ 提取 Xtdm: $xtdmValue")
                 }
             }
 
             // 6. Generate Jittered Coords
             val (jitteredLat, jitteredLng) = generateJitteredCoords(account.latitude, account.longitude, offsetRange)
-            logger.log("✅ 生成抖动坐标: $jitteredLat, $jitteredLng")
 
             // 7. Full Sign In
             val signBody = FormBody.Builder()
@@ -207,21 +200,16 @@ class CheckInService {
                 .header("Referer", homeUrl)
                 .build()
 
-            logger.log("正在发送签到请求...")
             val signResponse = client.newCall(signRequest).execute()
             val signResponseText = signResponse.body?.string() ?: ""
             signResponse.close()
-
-            logger.log("签到响应: $signResponseText")
 
             if (signResponseText.contains("签到成功") || 
                 signResponseText.contains("您今天已经打卡") || 
                 signResponseText.contains("打卡成功")) {
                 
-                logger.log("✅ 签到成功！", LogType.SUCCESS)
-                
-                // Fetch stats
-                logger.log("🔍 正在获取最新打卡信息...")
+                logger.log("✅ 签到成功", LogType.SUCCESS)
+
                 var checkInCount = "未知"
                 var lastCheckInTime = "未知"
 
@@ -271,16 +259,12 @@ class CheckInService {
                         val dateMatch = dateRegex.find(fullText)
                         if (dateMatch != null) {
                             lastCheckInTime = dateMatch.value
-                        } else {
-                            // 记录解析失败的文本片段以便调试（仅记录相关部分）
-                            val debugText = if (fullText.length > 200) fullText.takeLast(200) else fullText
-                            logger.log("⚠️ 未能解析到时间，相关文本片段: $debugText", LogType.WARNING)
                         }
                     }
-                    
-                    logger.log("📊 打卡次数：$checkInCount 次")
-                    logger.log("📅 最近一次打卡：$lastCheckInTime")
-                    
+
+                    logger.log("📊 打卡次数: $checkInCount 次")
+                    logger.log("📅 最近打卡: $lastCheckInTime")
+
                 } catch (e: Exception) {
                     logger.log("⚠️ 获取统计信息失败: ${e.message}", LogType.WARNING)
                 }

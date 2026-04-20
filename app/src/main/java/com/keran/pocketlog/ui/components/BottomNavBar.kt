@@ -71,14 +71,9 @@ fun BottomNavBar(navController: NavController) {
                 icon = "▦",
                 isSelected = currentRoute == "dashboard",
                 modifier = Modifier.weight(1f),
-                onClick = { 
-                    navController.navigate("dashboard") {
-                        // 清除返回栈，使每个标签页都是一级界面
-                        popUpTo(navController.graph.startDestinationId) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
+                onClick = {
+                    if (currentRoute != "dashboard") {
+                        navController.popBackStack("dashboard", inclusive = false)
                     }
                 }
             )
