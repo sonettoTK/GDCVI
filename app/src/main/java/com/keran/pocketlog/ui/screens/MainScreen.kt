@@ -93,7 +93,10 @@ fun MainScreen(
                             } catch (e: Exception) {
                                 e.printStackTrace()
                             }
-                        }
+                        },
+                        onExportConfig = { viewModel.exportConfigToDeeplink() },
+                        onImportFromDeeplink = { viewModel.importConfigFromDeeplink(it) },
+                        onClearAllData = { viewModel.clearAllData() }
                     )
                 }
             }

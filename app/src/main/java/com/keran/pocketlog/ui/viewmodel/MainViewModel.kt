@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.keran.pocketlog.data.local.AppConfigManager
 import com.keran.pocketlog.data.local.AppDatabase
+import com.keran.pocketlog.data.local.ConfigExporter
 import com.keran.pocketlog.data.local.ConfigImporter
 import com.keran.pocketlog.data.model.Account
 import com.keran.pocketlog.data.model.AccountStatus
@@ -262,6 +263,80 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } catch (e: Exception) {
                     // ignore
                 }
+            }
+        }
+    }
+
+    fun exportConfigToDeeplink(): String {
+        val exporter = ConfigExporter()
+        val accounts = _uiState.value.accounts
+        val config = _uiState.value.config
+        return exporter.exportToDeeplink(accounts, config)
+    }
+
+    fun importConfigFromDeeplink(deeplink: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                addLog("正在从链接导入配置...", LogType.INFO)
+                val exporter = ConfigExporter()
+                val (offsetRange, accounts) = exporter.parseDeeplink(deeplink)
+
+                // 更新 AppConfig
+                val currentConfig = configManager.configFlow.first()
+                if (currentConfig.offsetRange != offsetRange) {
+                    configManager.updateConfig(currentConfig.copy(offsetRange = offsetRange))
+                    addLog("全局抖动范围已更新为: $offsetRange", LogType.INFO)
+                }
+
+                // 更新 Accounts
+                var addedCount = 0
+                var updatedCount = 0
+                
+                val existingAccounts = accountDao.getAllAccounts().first()
+                
+                accounts.forEach { newAccount ->
+                    val existing = existingAccounts.find { it.username == newAccount.username }
+                    if (existing != null) {
+                        val updated = newAccount.copy(
+                            id = existing.id,
+                            status = existing.status,
+                            lastCheckInTime = existing.lastCheckInTime,
+                            checkInCount = existing.checkInCount
+                        )
+                        accountDao.insertAccount(updated)
+                        updatedCount++
+                    } else {
+                        accountDao.insertAccount(newAccount)
+                        addedCount++
+                    }
+                }
+                
+                addLog("配置导入完成。新增: $addedCount, 更新: $updatedCount", LogType.SUCCESS)
+                
+            } catch (e: Exception) {
+                e.printStackTrace()
+                addLog("导入配置失败: ${e.message}", LogType.ERROR)
+            }
+        }
+    }
+
+    fun clearAllData() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                // 清空所有账号
+                accountDao.deleteAllAccounts()
+                
+                // 重置配置到默认值
+                val defaultConfig = AppConfig()
+                configManager.updateConfig(defaultConfig)
+                
+                // 清空日志
+                _uiState.update { it.copy(logs = emptyList()) }
+                
+                addLog("所有数据已清空", LogType.WARNING)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                addLog("清空数据失败: ${e.message}", LogType.ERROR)
             }
         }
     }

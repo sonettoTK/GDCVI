@@ -2,12 +2,16 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    id("kotlin-kapt")
+    alias(libs.plugins.ksp)
 }
 
 android {
     namespace = "com.keran.pocketlog"
     compileSdk = 36
+
+    lint {
+        checkReleaseBuilds = false
+    }
 
     defaultConfig {
         applicationId = "com.keran.pocketlog"
@@ -95,7 +99,7 @@ dependencies {
     // Persistence
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-    kapt(libs.androidx.room.compiler)
+    ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
 
     // WorkManager

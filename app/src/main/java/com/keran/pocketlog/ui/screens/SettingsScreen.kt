@@ -1,10 +1,13 @@
 package com.keran.pocketlog.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -41,11 +44,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.keran.pocketlog.data.model.AppConfig
 import com.keran.pocketlog.data.service.KeepAliveService
 import com.keran.pocketlog.ui.theme.SoftBg
@@ -66,11 +74,16 @@ import com.keran.pocketlog.ui.theme.TextTertiary
 fun SettingsScreen(
     config: AppConfig,
     onConfigUpdate: (AppConfig) -> Unit,
-    onImportConfig: (Uri) -> Unit
+    onImportConfig: (Uri) -> Unit,
+    onExportConfig: () -> String,
+    onImportFromDeeplink: (String) -> Unit,
+    onClearAllData: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var offsetRange by remember { mutableStateOf(config.offsetRange.toString()) }
     var isIgnoringBatteryOptimizations by remember { mutableStateOf(false) }
+    var deeplinkInput by remember { mutableStateOf("") }
 
     val importConfigLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -78,9 +91,29 @@ fun SettingsScreen(
         uri?.let { onImportConfig(it) }
     }
 
-    LaunchedEffect(Unit) {
+    fun checkBatteryOptimization() {
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         isIgnoringBatteryOptimizations = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+    }
+
+    LaunchedEffect(Unit) {
+        checkBatteryOptimization()
+    }
+
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                // 延迟检查，给系统一点时间处理
+                kotlinx.coroutines.GlobalScope.launch {
+                    delay(500)
+                    checkBatteryOptimization()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
 
     Column(
@@ -107,6 +140,77 @@ fun SettingsScreen(
                     text = "导入配置文件 (config.yaml)",
                     onClick = { importConfigLauncher.launch(arrayOf("*/*")) },
                     modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                PrimaryButton(
+                    text = "导出配置链接",
+                    onClick = {
+                        val deeplink = onExportConfig()
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = ClipData.newPlainText("配置链接", deeplink)
+                        clipboard.setPrimaryClip(clip)
+                        Toast.makeText(context, "配置链接已复制到剪贴板", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = "从链接导入配置",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                val linkInputShape = RoundedCornerShape(2.dp)
+                BasicTextField(
+                    value = deeplinkInput,
+                    onValueChange = { deeplinkInput = it },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = TextPrimary),
+                    cursorBrush = SolidColor(BrandPrimary),
+                    singleLine = true,
+                    maxLines = 1,
+                    modifier = Modifier.fillMaxWidth(),
+                    decorationBox = { innerTextField ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(linkInputShape)
+                                .background(BgCard)
+                                .border(2.dp, BorderLight, linkInputShape)
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (deeplinkInput.isEmpty()) {
+                                Text(
+                                    text = "粘贴配置链接 (pocketlog://...)",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = TextTertiary
+                                )
+                            }
+                            innerTextField()
+                        }
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                SecondaryButton(
+                    text = "导入",
+                    onClick = {
+                        if (deeplinkInput.isNotEmpty()) {
+                            onImportFromDeeplink(deeplinkInput)
+                            deeplinkInput = ""
+                            Toast.makeText(context, "正在导入配置...", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = deeplinkInput.isNotEmpty()
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -208,7 +312,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(16.dp)
             ) {
                 Text(
-                    text = "为确保定时任务准时触发，建议开启：",
+                    text = "为确保定时任务准时触发，建议：",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                     modifier = Modifier.padding(bottom = 16.dp)
@@ -229,8 +333,15 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
+                Text(
+                    text = "部分系统还需要在应用详情中手动开启自启动和后台运行权限",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextTertiary,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+
                 SecondaryButton(
-                    text = "应用详情 (开启自启动)",
+                    text = "打开应用详情设置",
                     onClick = {
                         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                             data = Uri.parse("package:${context.packageName}")
@@ -245,7 +356,7 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // Danger Zone
-        DangerZone()
+        DangerZone(onClearAllData = onClearAllData)
     }
 }
 
@@ -399,7 +510,34 @@ private fun SecondaryButton(
 }
 
 @Composable
-private fun DangerZone() {
+private fun DangerZone(onClearAllData: () -> Unit) {
+    val context = LocalContext.current
+    var showDialog by remember { mutableStateOf(false) }
+
+    if (showDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text("确认清空所有数据？") },
+            text = { Text("此操作将删除所有账号信息和配置，且无法恢复。") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        onClearAllData()
+                        showDialog = false
+                        Toast.makeText(context, "数据已清空", Toast.LENGTH_SHORT).show()
+                    }
+                ) {
+                    Text("确认", color = Error)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showDialog = false }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = Modifier
@@ -426,7 +564,7 @@ private fun DangerZone() {
                     .clip(ghostShape)
                     .background(Color.Transparent)
                     .border(1.dp, Error, ghostShape)
-                    .clickable { },
+                    .clickable { showDialog = true },
                 contentAlignment = Alignment.Center
             ) {
                 Text(

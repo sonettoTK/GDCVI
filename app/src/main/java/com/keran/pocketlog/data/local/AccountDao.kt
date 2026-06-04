@@ -20,4 +20,7 @@ interface AccountDao {
 
     @Query("DELETE FROM accounts WHERE id = :accountId")
     suspend fun deleteAccountById(accountId: String)
+
+    @Query("DELETE FROM accounts")
+    suspend fun deleteAllAccounts()
 }

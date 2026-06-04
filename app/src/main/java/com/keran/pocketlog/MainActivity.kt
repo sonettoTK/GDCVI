@@ -51,9 +51,16 @@ class MainActivity : ComponentActivity() {
         val data = intent.data
 
         if (action == Intent.ACTION_VIEW && data != null) {
-            val path = data.path
-            if (path != null && (path.endsWith(".yaml") || path.endsWith(".yml"))) {
-                importConfigFromUri(data)
+            // 处理deeplink导入
+            if (data.scheme == "pocketlog" && data.host == "import") {
+                importConfigFromDeeplink(data.toString())
+            }
+            // 处理文件导入
+            else {
+                val path = data.path
+                if (path != null && (path.endsWith(".yaml") || path.endsWith(".yml"))) {
+                    importConfigFromUri(data)
+                }
             }
         }
     }
@@ -64,6 +71,14 @@ class MainActivity : ComponentActivity() {
             if (inputStream != null) {
                 viewModel.importConfig(inputStream)
             }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun importConfigFromDeeplink(deeplink: String) {
+        try {
+            viewModel.importConfigFromDeeplink(deeplink)
         } catch (e: Exception) {
             e.printStackTrace()
         }
