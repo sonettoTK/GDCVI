@@ -4,8 +4,7 @@ import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.foundation.layout.offset
+
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
@@ -53,7 +52,6 @@ import com.keran.pocketlog.ui.theme.Error
 import com.keran.pocketlog.ui.theme.TextPrimary
 import com.keran.pocketlog.ui.theme.TextSecondary
 import com.keran.pocketlog.ui.theme.TextTertiary
-import com.keran.pocketlog.ui.theme.hardShadow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -208,23 +206,16 @@ fun EditorScreen(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val interactionSource = remember { MutableInteractionSource() }
-            val pressed by interactionSource.collectIsPressedAsState()
-            val shape = RoundedCornerShape(2.dp)
-            val dx = if (pressed) 2.dp else 0.dp
-            val dy = if (pressed) 2.dp else 0.dp
+            val shape = RoundedCornerShape(4.dp)
 
             Row(
                 modifier = Modifier
                     .height(44.dp)
-                    .offset(x = dx, y = dy)
                     .clip(shape)
                     .background(Color.Transparent)
                     .border(1.dp, BorderLight, shape)
                     .clickable(
                         enabled = !isLoading,
-                        interactionSource = interactionSource,
-                        indication = null,
                         onClick = { fetchCoordinates() }
                     )
                     .padding(horizontal = 12.dp),
@@ -260,35 +251,25 @@ fun EditorScreen(
 
         // Save Button
         run {
-            val interactionSource = remember { MutableInteractionSource() }
-            val pressed by interactionSource.collectIsPressedAsState()
-            val shape = RoundedCornerShape(8.dp)
-            val dx = if (pressed) 2.dp else (-2).dp
-            val dy = if (pressed) 2.dp else (-2).dp
+            val shape = RoundedCornerShape(4.dp)
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .offset(x = dx, y = dy)
-                    .hardShadow(shape = shape, color = TextPrimary)
                     .clip(shape)
                     .background(BrandPrimary)
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = {
-                            val newAccount = (account ?: Account()).copy(
-                                username = username,
-                                password = password,
-                                note = note,
-                                address = Address(sf, shi, xian, xxdz),
-                                latitude = lat.toDoubleOrNull() ?: 0.0,
-                                longitude = lng.toDoubleOrNull() ?: 0.0
-                            )
-                            onSave(newAccount)
-                        }
-                    ),
+                    .clickable {
+                        val newAccount = (account ?: Account()).copy(
+                            username = username,
+                            password = password,
+                            note = note,
+                            address = Address(sf, shi, xian, xxdz),
+                            latitude = lat.toDoubleOrNull() ?: 0.0,
+                            longitude = lng.toDoubleOrNull() ?: 0.0
+                        )
+                        onSave(newAccount)
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -304,25 +285,16 @@ fun EditorScreen(
 
         // Cancel Button
         run {
-            val interactionSource = remember { MutableInteractionSource() }
-            val pressed by interactionSource.collectIsPressedAsState()
-            val shape = RoundedCornerShape(2.dp)
-            val dx = if (pressed) 2.dp else 0.dp
-            val dy = if (pressed) 2.dp else 0.dp
+            val shape = RoundedCornerShape(4.dp)
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .offset(x = dx, y = dy)
                     .clip(shape)
                     .background(Color.Transparent)
                     .border(1.dp, BorderLight, shape)
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = onCancel
-                    ),
+                    .clickable(onClick = onCancel),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -355,7 +327,7 @@ fun SoftInput(
             letterSpacing = 0.6.sp,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        val shape = RoundedCornerShape(2.dp)
+        val shape = RoundedCornerShape(4.dp)
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -366,12 +338,9 @@ fun SoftInput(
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { focused = it.isFocused }
-                .then(
-                    if (focused) Modifier.hardShadow(shape = shape, color = BrandPrimary, offsetX = 3.dp, offsetY = 3.dp) else Modifier
-                )
                 .clip(shape)
                 .background(BgCard)
-                .border(2.dp, if (focused) BrandPrimary else BorderLight, shape)
+                .border(1.dp, if (focused) BrandPrimary else BorderLight, shape)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             decorationBox = { innerTextField ->
                 Box(contentAlignment = Alignment.CenterStart) {

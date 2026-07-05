@@ -1,15 +1,23 @@
 package com.keran.pocketlog.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -28,20 +36,33 @@ fun MainScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
-    Scaffold(
-        bottomBar = { BottomNavBar(navController) },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+    ) {
+        NavHost(
+            navController = navController,
+            startDestination = "dashboard",
+            modifier = Modifier.fillMaxSize(),
+            enterTransition = {
+                fadeIn(animationSpec = tween(250)) +
+                slideInHorizontally(animationSpec = tween(300)) { it / 8 }
+            },
+            exitTransition = {
+                fadeOut(animationSpec = tween(250)) +
+                slideOutHorizontally(animationSpec = tween(300)) { -it / 8 }
+            },
+            popEnterTransition = {
+                fadeIn(animationSpec = tween(250)) +
+                slideInHorizontally(animationSpec = tween(300)) { -it / 8 }
+            },
+            popExitTransition = {
+                fadeOut(animationSpec = tween(250)) +
+                slideOutHorizontally(animationSpec = tween(300)) { it / 8 }
+            }
         ) {
-            NavHost(
-                navController = navController,
-                startDestination = "dashboard"
-            ) {
                 composable("dashboard") {
                     DashboardScreen(
                         uiState = uiState,
@@ -101,5 +122,11 @@ fun MainScreen(
                 }
             }
         }
+
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            BottomNavBar(navController = navController)
+        }
     }
-}

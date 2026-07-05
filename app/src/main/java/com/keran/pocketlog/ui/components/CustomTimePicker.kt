@@ -26,7 +26,6 @@ import com.keran.pocketlog.ui.theme.BrandPrimaryLight
 import com.keran.pocketlog.ui.theme.TextPrimary
 import com.keran.pocketlog.ui.theme.TextSecondary
 import com.keran.pocketlog.ui.theme.TextTertiary
-import com.keran.pocketlog.ui.theme.hardShadow
 
 @Composable
 fun CustomTimePicker(
@@ -47,14 +46,13 @@ fun CustomTimePicker(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // 1. 大尺寸时间显示区域
-        val displayShape = RoundedCornerShape(8.dp)
+        val displayShape = RoundedCornerShape(4.dp)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .hardShadow(shape = displayShape, color = TextPrimary)
                 .clip(displayShape)
                 .background(BgCard)
-                .border(2.dp, TextPrimary, displayShape)
+                .border(1.dp, BorderLight, displayShape)
                 .padding(vertical = 18.dp)
                 .padding(bottom = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -62,16 +60,16 @@ fun CustomTimePicker(
             Text(
                 text = "执行时间",
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = TextSecondary,
-                letterSpacing = 1.2.sp
+                fontWeight = FontWeight.Medium,
+                color = TextTertiary,
+                letterSpacing = 2.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
             val displayTime = formatBuffer(inputBuffer)
             Text(
                 text = displayTime,
-                fontSize = 64.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontSize = 56.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = BrandPrimary,
                 letterSpacing = 1.sp
             )
@@ -100,7 +98,7 @@ fun CustomTimePicker(
                         }
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
-                    Text(text = time, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                    Text(text = time, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
                 }
             }
         }
@@ -171,7 +169,7 @@ fun KeyButton(
     modifier: Modifier = Modifier
 ) {
     val isSpecial = text == "C" || text == "DEL"
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(4.dp)
     
     Box(
         modifier = modifier
@@ -193,7 +191,7 @@ fun KeyButton(
             Text(
                 text = text,
                 fontSize = if (isSpecial) 14.sp else 22.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = if (isSpecial) TextSecondary else TextPrimary
             )
         }

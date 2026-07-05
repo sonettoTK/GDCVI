@@ -124,7 +124,7 @@ fun SettingsScreen(
             .padding(start = 24.dp, end = 24.dp, top = 32.dp, bottom = 116.dp)
     ) {
         Text(
-            text = "系统设置",
+            text = "设置",
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.SemiBold,
             color = TextPrimary,
@@ -167,7 +167,7 @@ fun SettingsScreen(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
-                val linkInputShape = RoundedCornerShape(2.dp)
+                val linkInputShape = RoundedCornerShape(4.dp)
                 BasicTextField(
                     value = deeplinkInput,
                     onValueChange = { deeplinkInput = it },
@@ -182,7 +182,7 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .clip(linkInputShape)
                                 .background(BgCard)
-                                .border(2.dp, BorderLight, linkInputShape)
+                                .border(1.dp, BorderLight, linkInputShape)
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
@@ -224,7 +224,7 @@ fun SettingsScreen(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
-                val inputShape = RoundedCornerShape(2.dp)
+                val inputShape = RoundedCornerShape(4.dp)
                 BasicTextField(
                     value = offsetRange,
                     onValueChange = {
@@ -243,7 +243,7 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .clip(inputShape)
                                 .background(BgCard)
-                                .border(2.dp, BorderLight, inputShape)
+                                .border(1.dp, BorderLight, inputShape)
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
@@ -365,7 +365,7 @@ fun SettingsGroup(
     title: String,
     content: @Composable () -> Unit
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(4.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -373,18 +373,27 @@ fun SettingsGroup(
             .background(BgCard)
             .border(1.dp, BorderLight, shape)
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelSmall,
-            color = TextTertiary,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.2.sp,
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgSecondary)
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall,
+                color = TextTertiary,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 2.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .height(0.5.dp)
+                .background(BorderLight)
         )
         content()
     }
@@ -431,8 +440,7 @@ fun SettingsSwitchItem(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = BrandPrimary,
                 uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = BorderLight,
-                uncheckedBorderColor = BorderMedium
+                uncheckedTrackColor = BorderLight
             )
         )
     }
@@ -455,10 +463,10 @@ private fun PrimaryButton(
     enabled: Boolean = true,
     containerColor: Color = BrandPrimary
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(4.dp)
     Box(
         modifier = modifier
-            .height(48.dp)
+            .height(44.dp)
             .clip(shape)
             .background(if (enabled) containerColor else BorderLight)
             .clickable(
@@ -485,13 +493,13 @@ private fun SecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(4.dp)
     Box(
         modifier = modifier
-            .height(48.dp)
+            .height(44.dp)
             .clip(shape)
             .background(BgCard)
-            .border(2.dp, BrandPrimary, shape)
+            .border(1.dp, BrandPrimary, shape)
             .clickable(
                 enabled = enabled,
                 onClick = onClick
@@ -538,13 +546,13 @@ private fun DangerZone(onClearAllData: () -> Unit) {
         )
     }
 
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(4.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(ErrorBg)
-            .border(2.dp, Error, shape)
+            .border(1.dp, Error, shape)
             .padding(18.dp)
     ) {
         Column {
@@ -556,7 +564,7 @@ private fun DangerZone(onClearAllData: () -> Unit) {
                 modifier = Modifier.padding(bottom = 12.dp)
             )
 
-            val ghostShape = RoundedCornerShape(2.dp)
+            val ghostShape = RoundedCornerShape(4.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

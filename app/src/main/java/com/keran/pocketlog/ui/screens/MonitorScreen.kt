@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -101,9 +102,8 @@ private fun LogHeader(count: Int) {
     ) {
         Column {
             Text(
-                text = "运行日志",
+                text = "日志",
                 style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.SemiBold,
                 color = TextPrimary
             )
             Text(
@@ -135,21 +135,21 @@ private fun PulsingLiveIndicator() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
-            .background(color = BrandPrimaryLight, shape = RoundedCornerShape(20.dp))
-            .border(1.dp, BrandPrimary, RoundedCornerShape(20.dp))
+            .background(color = BrandAccentLight, shape = RoundedCornerShape(20.dp))
+            .border(1.dp, BrandAccent, RoundedCornerShape(20.dp))
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Box(
             modifier = Modifier
                 .size(8.dp)
-                .background(BrandPrimary.copy(alpha = alpha), RoundedCornerShape(50))
+                .background(BrandAccent.copy(alpha = alpha), RoundedCornerShape(50))
         )
         Text(
             text = "LIVE",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 1.2.sp,
-            color = BrandPrimary
+            color = BrandAccent
         )
     }
 }
@@ -246,17 +246,17 @@ private fun TimelineLogItem(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            val shape = RoundedCornerShape(8.dp)
+            val shape = RoundedCornerShape(4.dp)
             val cardBg = when (log.type) {
                 LogType.ERROR -> ErrorBg
-                LogType.SUCCESS -> Success.copy(alpha = 0.1f)
+                LogType.SUCCESS -> SuccessBg
                 LogType.WARNING -> Warning.copy(alpha = 0.1f)
                 LogType.INFO -> BgCard
             }
-            val border = when (log.type) {
-                LogType.ERROR -> Error.copy(alpha = 0.3f)
-                LogType.SUCCESS -> Success.copy(alpha = 0.3f)
-                LogType.WARNING -> Warning.copy(alpha = 0.3f)
+            val leftBorderColor = when (log.type) {
+                LogType.ERROR -> Error
+                LogType.SUCCESS -> Success
+                LogType.WARNING -> Warning
                 LogType.INFO -> BorderLight
             }
             val textColor = when (log.type) {
@@ -271,7 +271,14 @@ private fun TimelineLogItem(
                     .fillMaxWidth()
                     .clip(shape)
                     .background(cardBg)
-                    .border(1.dp, border, shape)
+                    .drawBehind {
+                        drawLine(
+                            color = leftBorderColor,
+                            start = Offset(0f, 0f),
+                            end = Offset(0f, size.height),
+                            strokeWidth = 3.dp.toPx()
+                        )
+                    }
                     .padding(10.dp)
             ) {
                 Text(
@@ -286,7 +293,6 @@ private fun TimelineLogItem(
 
 @Composable
 private fun EmptyLogPlaceholder() {
-    val iconShape = RoundedCornerShape(topStart = 28.dp, topEnd = 18.dp, bottomEnd = 32.dp, bottomStart = 22.dp)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -297,9 +303,9 @@ private fun EmptyLogPlaceholder() {
         Box(
             modifier = Modifier
                 .size(80.dp)
-                .clip(iconShape)
+                .clip(RoundedCornerShape(50))
                 .background(Color.Transparent)
-                .border(2.dp, BorderLight, iconShape),
+                .border(2.dp, BorderLight, RoundedCornerShape(50)),
             contentAlignment = Alignment.Center
         ) {
             Text(text = "○", fontSize = 32.sp, color = TextTertiary)

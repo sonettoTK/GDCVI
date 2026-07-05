@@ -7,8 +7,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,7 +36,6 @@ import com.keran.pocketlog.ui.theme.SoftBg
 import com.keran.pocketlog.ui.theme.TextPrimary
 import com.keran.pocketlog.ui.theme.TextSecondary
 import com.keran.pocketlog.ui.theme.TextTertiary
-import com.keran.pocketlog.ui.theme.hardShadow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -93,7 +90,7 @@ fun AutoCheckInScreen(
                 .padding(start = 16.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val backShape = RoundedCornerShape(2.dp)
+            val backShape = RoundedCornerShape(4.dp)
             Box(
                 modifier = Modifier
                     .clip(backShape)
@@ -113,7 +110,7 @@ fun AutoCheckInScreen(
             Text(
                 text = "设置自动签到时间",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 color = TextPrimary,
                 modifier = Modifier.padding(start = 12.dp)
             )
@@ -209,14 +206,13 @@ fun AutoCheckInScreen(
 
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(4.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .hardShadow(shape = shape, color = TextPrimary)
             .clip(shape)
             .background(BgCard)
-            .border(2.dp, TextPrimary, shape)
+            .border(1.dp, BorderLight, shape)
             .padding(16.dp),
         content = content
     )
@@ -261,7 +257,7 @@ private fun LabeledNumberField(
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.6.sp
     )
-    val shape = RoundedCornerShape(2.dp)
+    val shape = RoundedCornerShape(4.dp)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -273,7 +269,7 @@ private fun LabeledNumberField(
             .padding(top = 8.dp)
             .clip(shape)
             .background(BgCard)
-            .border(2.dp, BorderLight, shape)
+            .border(1.dp, BorderLight, shape)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         decorationBox = { inner ->
             Box(contentAlignment = Alignment.CenterStart) {
@@ -286,52 +282,33 @@ private fun LabeledNumberField(
 
 @Composable
 private fun PrimaryBottomButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val shape = RoundedCornerShape(8.dp)
-    val dx = if (pressed) 2.dp else (-2).dp
-    val dy = if (pressed) 2.dp else (-2).dp
+    val shape = RoundedCornerShape(4.dp)
 
     Box(
         modifier = modifier
-            .height(56.dp)
-            .offset(x = dx, y = dy)
-            .hardShadow(shape = shape, color = TextPrimary)
+            .height(48.dp)
             .clip(shape)
             .background(BrandPrimary)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            ),
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text = text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(text = text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = Color.White)
     }
 }
 
 @Composable
 private fun SecondaryBottomButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val shape = RoundedCornerShape(8.dp)
-    val dx = if (pressed) 2.dp else 0.dp
-    val dy = if (pressed) 2.dp else 0.dp
+    val shape = RoundedCornerShape(4.dp)
 
     Box(
         modifier = modifier
-            .height(56.dp)
-            .offset(x = dx, y = dy)
+            .height(48.dp)
             .clip(shape)
             .background(BgCard)
-            .border(2.dp, BrandPrimary, shape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            ),
+            .border(1.dp, BrandPrimary, shape)
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text = text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = BrandPrimary)
+        Text(text = text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = BrandPrimary)
     }
 }
